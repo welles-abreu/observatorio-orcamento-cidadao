@@ -1,0 +1,18 @@
+[
+  {
+    "date": "2026-12-05",
+    "generated_at": "2026-12-05T10:05:00-03:00",
+    "file": "reports/2026-12-05.md",
+    "title": "Relatório Executivo Diário — 2026-12-05",
+    "highlights": {
+      "total_orcamento_dotacao": 495290000000.0,
+      "total_contratacoes_pncp": 86500000.0,
+      "total_emendas_empenhado": 84500000.0,
+      "achados_total": 3,
+      "achados_alta": 0,
+      "achados_media": 2
+    },
+    "top_finding": "Baixa liquidação (50.0%) em 15 - Urbanismo e Mobilidade Local (Prefeitura de Salvador)",
+    "markdown": "# Relatório Executivo Diário de Transparência Orçamentária — 2026-12-05\n\n**Gerado automaticamente em:** 2026-12-05T10:05:00-03:00 (Horário de Brasília)  \n**Caráter:** Técnico, apartidário e voltado ao controle social e accountability público.\n\n## 1. Síntese Geral Multi-Esfera\n\n- **Orçamento Monitorado (SICONFI — Federal, Estadual e Municipal):** R$ 495.290.000.000,00 em dotação atualizada, com R$ 435.800.000.000,00 empenhados e R$ 375.590.000.000,00 liquidados.\n- **Contratações Públicas (PNCP — Amostra Recente):** 4 processos analisados na carga inicial, somando R$ 86.500.000,00.\n- **Emendas Parlamentares:** 3 registros monitorados, totalizando R$ 84.500.000,00 empenhados.\n- **Alertas Técnicos e Cruzamentos:** 3 achados identificados (2 de atenção média, 1 informativo).\n\n## 2. Principais Achados das Análises Cruzadas\n\n### 1. [MEDIA] Baixa liquidação (50.0%) em 15 - Urbanismo e Mobilidade Local (Prefeitura de Salvador)\n- **Esfera / Território:** Municipal — BA (Salvador)\n- **Indicador Técnico:** `Liquidado/Empenhado = 50.0%`\n- **Explicação Simplificada:** O órgão reservou (empenhou) R$ 1.680.000.000,00, mas apenas 50.0% foi efetivamente entregue/liquidado até o período apurado.\n- **Fontes Cruzadas:** SICONFI / Tesouro Nacional (RREO Anexo 02)\n\n### 2. [MEDIA] Emendas destinadas a BA com baixa efetivação financeira (33.6% pago)\n- **Esfera / Território:** Federal — BA (Salvador)\n- **Indicador Técnico:** `Pago/Empenhado = 33.6%`\n- **Explicação Simplificada:** Das emendas monitoradas para BA, apenas 33.6% foi pago até o momento, embora existam contratações locais ativas no PNCP.\n- **Fontes Cruzadas:** Emendas Parlamentares, PNCP, SICONFI"
+  }
+]
