@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vídeo Tutorial Interativo — Observatório Orçamentário Cidadão</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    .player-layout { display: grid; grid-template-columns: 1fr 310px; gap: 18px; margin-top: 22px; }
+    .video-stage {
+      background: #0b2545;
+      color: #fff;
+      border-radius: 14px;
+      overflow: hidden;
+      box-shadow: 0 12px 32px rgba(11, 37, 69, 0.22);
+      display: flex;
+      flex-direction: column;
+    }
+    .stage-screen {
+      min-height: 360px;
+      padding: 32px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      background: radial-gradient(circle at top right, rgba(27, 138, 90, 0.32), transparent 55%), #0b2545;
+      animation: fadeScene 0.4s ease;
+    }
+    @keyframes fadeScene { from { opacity: 0.4; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+    .scene-kicker { color: #5eead4; font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; }
+    .scene-title { font-size: 1.55rem; margin: 8px 0 12px; }
+    .scene-visual {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 10px;
+      padding: 16px;
+      margin-top: 12px;
+      font-size: 0.9rem;
+    }
+    .caption-bar {
+      background: rgba(0, 0, 0, 0.45);
+      padding: 12px 20px;
+      font-size: 0.92rem;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      min-height: 58px;
+    }
+    .controls-bar {
+      background: #071930;
+      padding: 12px 18px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .progress-track {
+      flex: 1;
+      height: 7px;
+      background: rgba(255, 255, 255, 0.2);
+      border-radius: 999px;
+      overflow: hidden;
+      min-width: 140px;
+    }
+    .progress-fill { height: 100%; background: #1b8a5a; width: 0%; transition: width 0.2s linear; }
+    .chapter-list { list-style: none; padding: 0; margin: 10px 0 0; display: flex; flex-direction: column; gap: 8px; }
+    .chapter-item {
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      background: var(--surface-alt);
+    }
+    .chapter-item.active { border-color: var(--primary); background: var(--primary-light); font-weight: 600; }
+    @media (max-width: 900px) { .player-layout { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div>
+        <span class="badge badge-tech">Guia Audiovisual Interativo</span>
+        <h1>Vídeo Tutorial: Como Usar o Observatório Orçamentário</h1>
+        <p class="subtitle">Aprenda em 2 minutos a filtrar dados de 2020–2026, auditar contratos/convênios/diárias e consultar relatórios diários.</p>
+      </div>
+      <div class="topbar-actions">
+        <a class="btn btn-primary" href="index.html">Voltar ao Painel</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <div class="player-layout">
+      <div class="video-stage">
+        <div class="stage-screen" id="stageScreen"></div>
+        <div class="caption-bar" id="captionBar">Clique em <strong>Reproduzir</strong> para iniciar o tutorial guiado.</div>
+        <div class="controls-bar">
+          <button class="btn btn-primary btn-sm" id="btnPlayPause" type="button">▶ Reproduzir</button>
+          <button class="btn btn-outline btn-sm" id="btnPrev" type="button">⏮ Anterior</button>
+          <button class="btn btn-outline btn-sm" id="btnNext" type="button">Próximo ⏭</button>
+          <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+          <button class="btn btn-outline btn-sm" id="btnVoice" type="button">🔊 Voz: Ligada</button>
+        </div>
+      </div>
+
+      <aside class="card">
+        <h3 style="margin-top:0;">Capítulos do Tutorial</h3>
+        <ul class="chapter-list" id="chapterList"></ul>
+      </aside>
+    </div>
+  </main>
+
+  <script>
+    const CHAPTERS = [
+      {
+        kicker: "Capítulo 1 de 6 · Visão Geral",
+        title: "Transparência Multi-Esfera (2020–2026)",
+        visual: "🌐 <strong>Filtros Globais:</strong> Escolha o <code>Ano (2020–2026)</code>, a <code>Esfera (Federal, Estadual ou Municipal)</code>, o <code>Estado (UF)</code> e o <code>Município</code> para cruzar os dados do seu território.",
+        narration: "Bem-vindo ao Observatório Orçamentário Cidadão. Na barra superior de filtros, você pode selecionar qualquer ano de 2020 a 2026 e alternar entre as esferas Federal, Estadual e Municipal."
+      },
+      {
+        kicker: "Capítulo 2 de 6 · Despesas Temáticas",
+        title: "Filtre por Temas Prioritários da Sociedade",
+        visual: "🏷️ <strong>Temáticas:</strong> Indígena · Mulher · Meio Ambiente · Saúde · Educação · Defesa · Transportes · Desenvolvimento Regional · Desenvolvimento Social.",
+        narration: "Com o filtro de Despesa Temática, você acompanha diretamente quanto recurso foi destinado a áreas como Indígena, Mulher, Meio Ambiente, Saúde, Defesa, Transportes e Desenvolvimento Regional."
+      },
+      {
+        kicker: "Capítulo 3 de 6 · Orçamento (SICONFI)",
+        title: "Órgãos, Unidades Orçamentárias e Ações",
+        visual: "📊 <strong>Ciclo do Gasto:</strong> Dotação Inicial → Dotação Atualizada → Empenhado (reservado) → Liquidado (entregue) → Pago.",
+        narration: "Na primeira aba, acompanhe a evolução histórica desde 2020 e compare o valor empenhado com o liquidado. Diferenças grandes indicam entregas pendentes ou restos a pagar."
+      },
+      {
+        kicker: "Capítulo 4 de 6 · Instrumentos Específicos",
+        title: "Contratos, Convênios, Diárias e Consultorias",
+        visual: "🔎 <strong>Auditoria de Gastos:</strong> Use o filtro <code>Instrumento / Gasto</code> para isolar Contratos do PNCP, Convênios, Diárias ou Consultorias e ver o ranking de favorecidos.",
+        narration: "Na segunda aba, você pode verificar não apenas licitações e contratos do PNCP, mas também convênios, diárias e consultorias, identificando os principais favorecidos e acessando os links oficiais."
+      },
+      {
+        kicker: "Capítulo 5 de 6 · Emendas & Cruzamentos",
+        title: "Emendas Parlamentares e Checagem de Inconsistências",
+        visual: "⚖️ <strong>Foco Técnico e Apartidário:</strong> O motor diário cruza SICONFI, PNCP e Emendas para sinalizar baixa liquidação, dispensas elevadas ou emendas sem pagamento local.",
+        narration: "Nas abas 3 e 4, o painel cruza emendas parlamentares com a execução local e aponta possíveis inconsistências técnicas em linguagem simples, sem qualquer crítica política ou partidária."
+      },
+      {
+        kicker: "Capítulo 6 de 6 · Relatórios Diários",
+        title: "Relatório Executivo em 7 Seções & Repositório",
+        visual: "📄 <strong>Link Permanente:</strong> Todos os dias às 06h BRT um novo relatório é arquivado com Introdução, Contexto, Dados, Análise, Discussão, Considerações e Proposições Práticas.",
+        narration: "Por fim, na aba 5, você acessa o relatório executivo diário completo em sete seções analíticas e pode copiar o link permanente de qualquer data histórica para controle social."
+      }
+    ];
+
+    let idx = 0;
+    let playing = false;
+    let voiceOn = true;
+    let timer = null;
+
+    const stage = document.getElementById("stageScreen");
+    const caption = document.getElementById("captionBar");
+    const progress = document.getElementById("progressFill");
+    const list = document.getElementById("chapterList");
+    const btnPlay = document.getElementById("btnPlayPause");
+    const btnVoice = document.getElementById("btnVoice");
+
+    function speak(text) {
+      if (!voiceOn || !("speechSynthesis" in window)) return;
+      window.speechSynthesis.cancel();
+      const ut = new SpeechSynthesisUtterance(text);
+      ut.lang = "pt-BR";
+      ut.rate = 1.05;
+      window.speechSynthesis.speak(ut);
+    }
+
+    function render() {
+      const ch = CHAPTERS[idx];
+      stage.innerHTML = `
+        <div class="scene-kicker">${ch.kicker}</div>
+        <h2 class="scene-title">${ch.title}</h2>
+        <div class="scene-visual">${ch.visual}</div>
+      `;
+      caption.textContent = ch.narration;
+      progress.style.width = `${((idx + 1) / CHAPTERS.length) * 100}%`;
+      list.innerHTML = CHAPTERS.map((c, i) => `
+        <li class="chapter-item ${i === idx ? "active" : ""}" data-i="${i}">${i + 1}. ${c.title}</li>
+      `).join("");
+      list.querySelectorAll(".chapter-item").forEach((li) => {
+        li.addEventListener("click", () => {
+          idx = Number(li.dataset.i);
+          render();
+          if (playing) speak(CHAPTERS[idx].narration);
+        });
+      });
+    }
+
+    function stop() {
+      playing = false;
+      clearInterval(timer);
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+      btnPlay.textContent = "▶ Reproduzir";
+    }
+
+    function play() {
+      playing = true;
+      btnPlay.textContent = "⏸ Pausar";
+      speak(CHAPTERS[idx].narration);
+      clearInterval(timer);
+      timer = setInterval(() => {
+        if (idx < CHAPTERS.length - 1) {
+          idx++;
+          render();
+          speak(CHAPTERS[idx].narration);
+        } else {
+          stop();
+        }
+      }, 9500);
+    }
+
+    btnPlay.addEventListener("click", () => (playing ? stop() : play()));
+    document.getElementById("btnPrev").addEventListener("click", () => {
+      idx = Math.max(0, idx - 1);
+      render();
+      if (playing) speak(CHAPTERS[idx].narration);
+    });
+    document.getElementById("btnNext").addEventListener("click", () => {
+      idx = Math.min(CHAPTERS.length - 1, idx + 1);
+      render();
+      if (playing) speak(CHAPTERS[idx].narration);
+    });
+    btnVoice.addEventListener("click", () => {
+      voiceOn = !voiceOn;
+      btnVoice.textContent = voiceOn ? "🔊 Voz: Ligada" : "🔇 Voz: Desligada";
+      if (!voiceOn && "speechSynthesis" in window) window.speechSynthesis.cancel();
+    });
+
+    render();
+  </script>
+</body>
+</html>
