@@ -1,0 +1,240 @@
+{
+  "metadata": {
+    "atualizado_em": "2026-12-05T10:05:00-03:00",
+    "data_referencia": "2026-12-05",
+    "exercicio": 2026,
+    "escopo": "Federal, Estadual e Municipal (Brasil)",
+    "enfoque": "Técnico e apartidário — Transparência, Participação e Accountability",
+    "sources_status": {
+      "inicializacao": "Snapshot inicial pronto; aguardando primeira execução automática via GitHub Actions"
+    }
+  },
+  "orcamento": [
+    {
+      "esfera": "Federal",
+      "uf": "BR",
+      "municipio": "Nacional",
+      "orgao": "Ministério da Saúde",
+      "unidade_orcamentaria": "36901 - Fundo Nacional de Saúde",
+      "acao": "10 - Saúde (Atenção Primária e Hospitalar)",
+      "dotacao_inicial": 218000000000.0,
+      "dotacao_atualizada": 231500000000.0,
+      "empenhado": 205400000000.0,
+      "liquidado": 176200000000.0,
+      "pago": 168900000000.0,
+      "fonte": "SICONFI / Tesouro Nacional (RREO)"
+    },
+    {
+      "esfera": "Federal",
+      "uf": "BR",
+      "municipio": "Nacional",
+      "orgao": "Ministério da Educação",
+      "unidade_orcamentaria": "26298 - FNDE",
+      "acao": "12 - Educação (Ensino Básico e Superior)",
+      "dotacao_inicial": 182000000000.0,
+      "dotacao_atualizada": 189400000000.0,
+      "empenhado": 164000000000.0,
+      "liquidado": 141200000000.0,
+      "pago": 135800000000.0,
+      "fonte": "SICONFI / Tesouro Nacional (RREO)"
+    },
+    {
+      "esfera": "Estadual",
+      "uf": "DF",
+      "municipio": "Brasília",
+      "orgao": "Governo do Distrito Federal",
+      "unidade_orcamentaria": "23901 - Fundo de Saúde do DF",
+      "acao": "10 - Saúde (Gestão Hospitalar)",
+      "dotacao_inicial": 10800000000.0,
+      "dotacao_atualizada": 11650000000.0,
+      "empenhado": 10420000000.0,
+      "liquidado": 8950000000.0,
+      "pago": 8410000000.0,
+      "fonte": "SICONFI / Tesouro Nacional (RREO)"
+    },
+    {
+      "esfera": "Estadual",
+      "uf": "SP",
+      "municipio": "São Paulo",
+      "orgao": "Governo do Estado de São Paulo",
+      "unidade_orcamentaria": "09001 - Secretaria de Estado da Saúde",
+      "acao": "10 - Saúde (Rede Estadual)",
+      "dotacao_inicial": 34200000000.0,
+      "dotacao_atualizada": 36900000000.0,
+      "empenhado": 33100000000.0,
+      "liquidado": 29800000000.0,
+      "pago": 28400000000.0,
+      "fonte": "SICONFI / Tesouro Nacional (RREO)"
+    },
+    {
+      "esfera": "Municipal",
+      "uf": "SP",
+      "municipio": "São Paulo",
+      "orgao": "Prefeitura de São Paulo",
+      "unidade_orcamentaria": "1810 - Secretaria Municipal de Educação",
+      "acao": "12 - Educação Infantil e Fundamental",
+      "dotacao_inicial": 22400000000.0,
+      "dotacao_atualizada": 23800000000.0,
+      "empenhado": 21200000000.0,
+      "liquidado": 18600000000.0,
+      "pago": 17900000000.0,
+      "fonte": "SICONFI / Tesouro Nacional (RREO)"
+    },
+    {
+      "esfera": "Municipal",
+      "uf": "BA",
+      "municipio": "Salvador",
+      "orgao": "Prefeitura de Salvador",
+      "unidade_orcamentaria": "1500 - Secretaria Municipal de Infraestrutura",
+      "acao": "15 - Urbanismo e Mobilidade Local",
+      "dotacao_inicial": 1450000000.0,
+      "dotacao_atualizada": 2040000000.0,
+      "empenhado": 1680000000.0,
+      "liquidado": 840000000.0,
+      "pago": 790000000.0,
+      "fonte": "SICONFI / Tesouro Nacional (RREO)"
+    }
+  ],
+  "contratacoes": [
+    {
+      "id_pncp": "00394544000185-2026-101",
+      "esfera": "Federal",
+      "uf": "DF",
+      "municipio": "Brasília",
+      "orgao": "Ministério da Saúde",
+      "modalidade": "Pregão Eletrônico",
+      "objeto": "Aquisição de medicamentos estratégicos para atenção básica em rede nacional",
+      "favorecido_nome": "Distribuidora Farmacêutica Central Ltda",
+      "favorecido_cnpj": "12.345.678/0001-90",
+      "valor_estimado": 48500000.0,
+      "valor_contratado": 44200000.0,
+      "data_publicacao": "2026-12-04",
+      "link_oficial": "https://pncp.gov.br/app/editais",
+      "fonte": "PNCP — Portal Nacional de Contratações Públicas"
+    },
+    {
+      "id_pncp": "00394684000153-2026-204",
+      "esfera": "Estadual",
+      "uf": "DF",
+      "municipio": "Brasília",
+      "orgao": "Secretaria de Saúde do DF",
+      "modalidade": "Dispensa de Licitação",
+      "objeto": "Aquisição emergencial de insumos hospitalares para unidades de pronto atendimento",
+      "favorecido_nome": "MedSuprimentos Centro-Oeste S.A.",
+      "favorecido_cnpj": "23.456.789/0001-12",
+      "valor_estimado": 6800000.0,
+      "valor_contratado": 6750000.0,
+      "data_publicacao": "2026-12-03",
+      "link_oficial": "https://pncp.gov.br/app/editais",
+      "fonte": "PNCP — Portal Nacional de Contratações Públicas"
+    },
+    {
+      "id_pncp": "46395000000139-2026-312",
+      "esfera": "Municipal",
+      "uf": "SP",
+      "municipio": "São Paulo",
+      "orgao": "Prefeitura de São Paulo — Secretaria de Educação",
+      "modalidade": "Pregão Eletrônico",
+      "objeto": "Fornecimento de alimentação escolar para rede municipal de ensino fundamental",
+      "favorecido_nome": "Alimentos NutriBrasil Ltda",
+      "favorecido_cnpj": "34.567.890/0001-45",
+      "valor_estimado": 29000000.0,
+      "valor_contratado": 26400000.0,
+      "data_publicacao": "2026-12-02",
+      "link_oficial": "https://pncp.gov.br/app/editais",
+      "fonte": "PNCP — Portal Nacional de Contratações Públicas"
+    },
+    {
+      "id_pncp": "13927801000149-2026-089",
+      "esfera": "Municipal",
+      "uf": "BA",
+      "municipio": "Salvador",
+      "orgao": "Prefeitura de Salvador — Infraestrutura",
+      "modalidade": "Dispensa de Licitação",
+      "objeto": "Contratação de serviços emergenciais de contenção de encostas e drenagem pluvial",
+      "favorecido_nome": "Engenharia Atlântico Nordeste Ltda",
+      "favorecido_cnpj": "45.678.901/0001-77",
+      "valor_estimado": 9200000.0,
+      "valor_contratado": 9150000.0,
+      "data_publicacao": "2026-12-01",
+      "link_oficial": "https://pncp.gov.br/app/editais",
+      "fonte": "PNCP — Portal Nacional de Contratações Públicas"
+    }
+  ],
+  "emendas": [
+    {
+      "codigo": "2026-RP6-0014",
+      "tipo": "Emenda Individual (RP6)",
+      "uf": "DF",
+      "municipio": "Brasília",
+      "funcao": "10 - Saúde",
+      "subfuncao": "Atenção Básica e Equipamentos",
+      "empenhado": 18500000.0,
+      "liquidado": 12400000.0,
+      "pago": 11200000.0,
+      "fonte": "Dados Abertos Orçamentários"
+    },
+    {
+      "codigo": "2026-RP7-0008",
+      "tipo": "Emenda de Bancada (RP7)",
+      "uf": "BA",
+      "municipio": "Salvador",
+      "funcao": "15 - Urbanismo",
+      "subfuncao": "Infraestrutura Urbana e Drenagem",
+      "empenhado": 42000000.0,
+      "liquidado": 16800000.0,
+      "pago": 14100000.0,
+      "fonte": "Dados Abertos Orçamentários"
+    },
+    {
+      "codigo": "2026-RP6-0112",
+      "tipo": "Emenda Individual (RP6)",
+      "uf": "SP",
+      "municipio": "São Paulo",
+      "funcao": "12 - Educação",
+      "subfuncao": "Ensino Fundamental e Creches",
+      "empenhado": 24000000.0,
+      "liquidado": 21100000.0,
+      "pago": 19800000.0,
+      "fonte": "Dados Abertos Orçamentários"
+    }
+  ],
+  "cruzamentos": [
+    {
+      "id": "CRUZ-ORC-MUN-BA-1",
+      "categoria": "Execução Orçamentária (SICONFI)",
+      "severidade": "media",
+      "esfera": "Municipal",
+      "uf": "BA",
+      "municipio": "Salvador",
+      "titulo": "Baixa liquidação (50.0%) em 15 - Urbanismo e Mobilidade Local (Prefeitura de Salvador)",
+      "resumo_cidadao": "O órgão reservou (empenhou) R$ 1.680.000.000,00, mas apenas 50.0% foi efetivamente entregue/liquidado até o período apurado. Isso pode indicar atraso na entrega de obras ou acúmulo de Restos a Pagar.",
+      "fontes_cruzadas": ["SICONFI / Tesouro Nacional (RREO Anexo 02)"],
+      "indicador": "Liquidado/Empenhado = 50.0%"
+    },
+    {
+      "id": "CRUZ-SUP-MUN-BA-2",
+      "categoria": "Alteração Orçamentária (LOA × Atualizada)",
+      "severidade": "informativo",
+      "esfera": "Municipal",
+      "uf": "BA",
+      "municipio": "Salvador",
+      "titulo": "Suplementação de +40.7% sobre a LOA inicial em 15 - Urbanismo e Mobilidade Local",
+      "resumo_cidadao": "O orçamento planejado inicialmente na LOA cresceu 40.7% ao longo do exercício. Mudanças expressivas merecem acompanhamento técnico para verificar a origem dos créditos adicionais.",
+      "fontes_cruzadas": ["SICONFI / Tesouro Nacional (RREO)"],
+      "indicador": "Variação LOA = +40.7%"
+    },
+    {
+      "id": "CRUZ-EMD-BA-3",
+      "categoria": "Emendas × Execução Local",
+      "severidade": "media",
+      "esfera": "Federal",
+      "uf": "BA",
+      "municipio": "Salvador",
+      "titulo": "Emendas destinadas a BA com baixa efetivação financeira (33.6% pago)",
+      "resumo_cidadao": "Das emendas monitoradas para BA (R$ 42.000.000,00 empenhados), apenas 33.6% foi pago até o momento. Há contratações locais ativas no PNCP na mesma área que podem estar vinculadas à execução.",
+      "fontes_cruzadas": ["Emendas Parlamentares", "PNCP", "SICONFI"],
+      "indicador": "Pago/Empenhado = 33.6%"
+    }
+  ]
+}
