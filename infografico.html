@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Infográfico: Etapas do Projeto &amp; IA Agêntica — Observatório Orçamentário</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    .info-hero {
+      background: linear-gradient(135deg, #0b2545 0%, #0b4f6c 60%, #1b8a5a 100%);
+      color: #fff;
+      padding: 36px 0;
+    }
+    .info-hero h1 { margin: 8px 0 6px; font-size: 1.9rem; }
+    .timeline {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 16px;
+      margin: 24px 0;
+    }
+    .step-card {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-top: 5px solid var(--primary);
+      border-radius: 12px;
+      padding: 18px;
+      box-shadow: var(--shadow);
+      position: relative;
+    }
+    .step-num {
+      display: inline-flex;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: var(--primary);
+      color: #fff;
+      font-weight: 800;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.85rem;
+      margin-bottom: 10px;
+    }
+    .step-card h3 { margin: 0 0 8px; font-size: 1.02rem; color: var(--text); }
+    .step-card p { margin: 0 0 10px; font-size: 0.88rem; color: var(--text-muted); }
+    .step-tag {
+      display: inline-block;
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 6px;
+      background: var(--primary-light);
+      color: var(--primary);
+    }
+    .agentic-box {
+      background: #0b2545;
+      color: #fff;
+      border-radius: 14px;
+      padding: 26px;
+      margin: 26px 0;
+    }
+    .agentic-box h2 { margin-top: 0; font-size: 1.35rem; }
+    .agentic-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 14px;
+      margin-top: 16px;
+    }
+    .agent-pillar {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 10px;
+      padding: 16px;
+    }
+    .agent-pillar h4 { margin: 0 0 6px; color: #5eead4; font-size: 0.96rem; }
+    .agent-pillar p { margin: 0; font-size: 0.85rem; color: rgba(255, 255, 255, 0.86); }
+    @media print { .no-print { display: none; } }
+  </style>
+</head>
+<body>
+  <header class="info-hero">
+    <div class="container topbar-inner">
+      <div>
+        <span class="badge badge-tech">Arquitetura &amp; Metodologia</span>
+        <h1>Infográfico: Etapas do Projeto &amp; IA Agêntica</h1>
+        <p class="subtitle">Como dados públicos fragmentados (2020–2026) são transformados diariamente em inteligência cidadã com apoio de fluxos agênticos.</p>
+      </div>
+      <div class="topbar-actions no-print">
+        <button class="btn btn-outline" onclick="window.print()" type="button">Imprimir / PDF</button>
+        <a class="btn btn-primary" href="index.html">Voltar ao Painel</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <h2>Ciclo de Elaboração em 7 Etapas</h2>
+    <div class="timeline">
+      <div class="step-card">
+        <div class="step-num">1</div>
+        <h3>Escopo Cidadão &amp; Apartidário</h3>
+        <p>Definição do foco estritamente técnico para atingir a população local, estadual e federal com linguagem acessível e sem juízo político.</p>
+        <span class="step-tag">Governança &amp; Accountability</span>
+      </div>
+      <div class="step-card">
+        <div class="step-num">2</div>
+        <h3>Coleta Multi-Esfera (2020–2026)</h3>
+        <p>Integração de APIs públicas sem chave (SICONFI/Tesouro, PNCP, IBGE) e suporte opcional ao Portal da Transparência para série histórica desde 2020.</p>
+        <span class="step-tag">ETL Resiliente</span>
+      </div>
+      <div class="step-card">
+        <div class="step-num">3</div>
+        <h3>Classificação Temática &amp; Instrumentos</h3>
+        <p>Categorização automática em despesas temáticas (Indígena, Mulher, Meio Ambiente, Saúde, Defesa, Transportes, etc.) e instrumentos (Contratos, Convênios, Diárias, Consultorias).</p>
+        <span class="step-tag">Taxonomia Cidadã</span>
+      </div>
+      <div class="step-card">
+        <div class="step-num">4</div>
+        <h3>Análises Cruzadas &amp; Inconsistências</h3>
+        <p>Cruzamento entre execução orçamentária, contratações diretas e emendas parlamentares para detectar baixa liquidação, suplementações atípicas e concentrações.</p>
+        <span class="step-tag">Auditoria Algorítmica</span>
+      </div>
+      <div class="step-card">
+        <div class="step-num">5</div>
+        <h3>Relatório Executivo em 7 Seções</h3>
+        <p>Síntese diária estruturada em Introdução, Contexto, Dados, Análise, Discussão, Considerações Finais e Proposições Práticas com link permanente.</p>
+        <span class="step-tag">Repositório Histórico</span>
+      </div>
+      <div class="step-card">
+        <div class="step-num">6</div>
+        <h3>Automação Diária (CI/CD)</h3>
+        <p>Workflow agendado no GitHub Actions (06h BRT) atualiza JSONs e relatórios Markdown e republica automaticamente no GitHub Pages.</p>
+        <span class="step-tag">Zero Intervenção Manual</span>
+      </div>
+      <div class="step-card">
+        <div class="step-num">7</div>
+        <h3>Integração &amp; Auditoria pelo Portal</h3>
+        <p>Inclusão no Portal de Governança Orçamentária com rotina diária independente (07h30 BRT) que valida disponibilidade HTTP e frescor dos dados.</p>
+        <span class="step-tag">Observabilidade Contínua</span>
+      </div>
+    </div>
+
+    <section class="agentic-box">
+      <h2>Perspectiva de IA Agêntica Aplicada ao Projeto</h2>
+      <p style="margin:0;color:rgba(255,255,255,0.88);font-size:0.92rem;">
+        Diferente de um chat estático, a abordagem de <strong>IA Agêntica</strong> combina raciocínio estruturado, uso autônomo de ferramentas, validação determinística e governança humana:
+      </p>
+      <div class="agentic-grid">
+        <div class="agent-pillar">
+          <h4>1. Planejamento &amp; Decomposição</h4>
+          <p>O agente traduz objetivos sociais amplos ("transparência local e nacional") em arquitetura de dados, filtros temáticos e pipelines reproduzíveis.</p>
+        </div>
+        <div class="agent-pillar">
+          <h4>2. Uso Autônomo de Ferramentas</h4>
+          <p>Invoca APIs governamentais, testa endpoints, cria repositórios via CLI, configura GitHub Actions e valida deploys em tempo real.</p>
+        </div>
+        <div class="agent-pillar">
+          <h4>3. Raciocínio Cruzado Verificável</h4>
+          <p>Separa coleta determinística (Python/SICONFI/PNCP) da interpretação técnica, evitando alucinações e mantendo rastreabilidade por link oficial.</p>
+        </div>
+        <div class="agent-pillar">
+          <h4>4. Memória &amp; Supervisão Humana</h4>
+          <p>Cada execução grava memória histórica versionada em Git (<code>reports/YYYY-MM-DD.md</code>), permitindo auditoria humana e evolução contínua.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
