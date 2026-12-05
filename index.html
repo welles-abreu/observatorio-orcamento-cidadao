@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Observatório Orçamentário Cidadão — Federal, Estadual e Municipal</title>
+  <title>Observatório Orçamentário Cidadão — Federal, Estadual e Municipal (2020–2026)</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
@@ -16,26 +16,42 @@
       <div>
         <div class="badges-row">
           <span class="badge badge-tech">Foco Técnico &amp; Apartidário</span>
+          <span class="badge badge-tech">Série 2020–2026</span>
           <span class="badge badge-sync" id="lastUpdateBadge">Atualizando dados...</span>
         </div>
         <h1>Observatório Orçamentário Cidadão</h1>
         <p class="subtitle">
-          Transparência integrada <strong>Federal, Estadual e Municipal</strong> — cruzamento diário de orçamento (SICONFI), contratações (PNCP) e emendas parlamentares para controle social.
+          Transparência integrada <strong>Federal, Estadual e Municipal (2020–2026)</strong> — cruzamento diário de orçamento (SICONFI), contratos, convênios, diárias, consultorias, despesas temáticas e emendas parlamentares.
         </p>
       </div>
       <div class="topbar-actions">
-        <button class="btn btn-outline" id="btnGlossary" type="button">Glossário Cidadão</button>
-        <a class="btn btn-primary" href="#relatorios" id="btnGoReports">Repositório Diário</a>
+        <a class="btn btn-outline" href="infografico.html">Infográfico (IA Agêntica)</a>
+        <a class="btn btn-outline" href="tutorial.html">Vídeo Tutorial</a>
+        <button class="btn btn-outline" id="btnGlossary" type="button">Glossário</button>
+        <a class="btn btn-primary" href="#relatorios" id="btnGoReports">Relatórios Diários</a>
       </div>
     </div>
   </header>
 
   <section class="filters-bar">
-    <div class="container filters-grid">
+    <div class="container filters-grid-extended">
+      <div class="filter-group">
+        <label for="filterAno">Ano (Série 2020–2026)</label>
+        <select id="filterAno">
+          <option value="Todos">Todos (2020–2026)</option>
+          <option value="2026">2026</option>
+          <option value="2025">2025</option>
+          <option value="2024">2024</option>
+          <option value="2023">2023</option>
+          <option value="2022">2022</option>
+          <option value="2021">2021</option>
+          <option value="2020">2020</option>
+        </select>
+      </div>
       <div class="filter-group">
         <label for="filterEsfera">Esfera</label>
         <select id="filterEsfera">
-          <option value="Todas">Todas (Federal, Estadual, Municipal)</option>
+          <option value="Todas">Todas (Fed/Est/Mun)</option>
           <option value="Federal">Federal (União)</option>
           <option value="Estadual">Estadual / DF</option>
           <option value="Municipal">Municipal</option>
@@ -44,29 +60,58 @@
       <div class="filter-group">
         <label for="filterUF">Estado (UF)</label>
         <select id="filterUF">
-          <option value="Todas">Todos os Estados + Nacional</option>
+          <option value="Todas">Todos os Estados</option>
         </select>
       </div>
       <div class="filter-group">
-        <label for="filterMunicipio">Município / Localidade</label>
+        <label for="filterMunicipio">Município</label>
         <select id="filterMunicipio">
           <option value="Todos">Todos</option>
         </select>
       </div>
+      <div class="filter-group">
+        <label for="filterTematica">Despesa Temática</label>
+        <select id="filterTematica">
+          <option value="Todas">Todas as Temáticas</option>
+          <option value="Indígena">Indígena</option>
+          <option value="Mulher">Mulher</option>
+          <option value="Meio Ambiente">Meio Ambiente</option>
+          <option value="Desenvolvimento Regional">Desenvolvimento Regional</option>
+          <option value="Desenvolvimento Social">Desenvolvimento Social</option>
+          <option value="Saúde">Saúde</option>
+          <option value="Educação">Educação</option>
+          <option value="Defesa">Defesa</option>
+          <option value="Transportes">Transportes</option>
+          <option value="Infraestrutura & Saneamento">Infraestrutura &amp; Saneamento</option>
+          <option value="Segurança Pública">Segurança Pública</option>
+          <option value="Agricultura & Irrigação">Agricultura &amp; Irrigação</option>
+          <option value="Administração & Gestão">Administração &amp; Gestão</option>
+        </select>
+      </div>
+      <div class="filter-group">
+        <label for="filterInstrumento">Instrumento / Gasto</label>
+        <select id="filterInstrumento">
+          <option value="Todos">Todos os Instrumentos</option>
+          <option value="Contratos & Licitações">Contratos &amp; Licitações</option>
+          <option value="Convênios">Convênios</option>
+          <option value="Diárias">Diárias</option>
+          <option value="Consultorias">Consultorias</option>
+        </select>
+      </div>
       <div class="filter-group filter-search">
-        <label for="filterSearch">Busca rápida (órgão, ação, CNPJ, objeto)</label>
-        <input type="search" id="filterSearch" placeholder="Ex.: Saúde, Pregão, Dispensa, Brasília..." />
+        <label for="filterSearch">Busca livre</label>
+        <input type="search" id="filterSearch" placeholder="Órgão, CNPJ, ação, objeto..." />
       </div>
       <div class="filter-actions">
-        <button class="btn btn-ghost" id="btnResetFilters" type="button">Limpar filtros</button>
+        <button class="btn btn-ghost" id="btnResetFilters" type="button">Limpar</button>
       </div>
     </div>
   </section>
 
   <nav class="tabs-nav" aria-label="Seções do painel">
     <div class="container tabs-inner">
-      <button class="tab-btn active" data-tab="orcamento" type="button">1. Orçamento (Órgãos, UOs e Ações)</button>
-      <button class="tab-btn" data-tab="contratacoes" type="button">2. Contratações &amp; Favorecidos</button>
+      <button class="tab-btn active" data-tab="orcamento" type="button">1. Orçamento (2020–2026)</button>
+      <button class="tab-btn" data-tab="contratacoes" type="button">2. Contratos, Convênios, Diárias &amp; Consultorias</button>
       <button class="tab-btn" data-tab="emendas" type="button">3. Emendas Parlamentares</button>
       <button class="tab-btn" data-tab="cruzamentos" type="button">4. Análises Cruzadas &amp; Inconsistências</button>
       <button class="tab-btn" data-tab="relatorios" type="button">5. Relatório Executivo &amp; Repositório</button>
@@ -81,25 +126,33 @@
       <div class="charts-grid two-col">
         <div class="card">
           <div class="card-header">
-            <h3>Execução Orçamentária por Esfera</h3>
-            <span class="hint">Dotação Atualizada × Empenhado × Liquidado</span>
+            <h3>Evolução Histórica (2020–2026)</h3>
+            <span class="hint">Dotação Atualizada × Empenhado × Liquidado por Ano</span>
           </div>
-          <div class="chart-wrap"><canvas id="chartEsfera"></canvas></div>
+          <div class="chart-wrap"><canvas id="chartEvolucao"></canvas></div>
         </div>
         <div class="card">
           <div class="card-header">
-            <h3>Principais Funções / Ações Orçamentárias</h3>
-            <span class="hint">Top 8 por volume empenhado</span>
+            <h3>Execução Orçamentária por Esfera</h3>
+            <span class="hint">Federal × Estadual × Municipal</span>
           </div>
-          <div class="chart-wrap"><canvas id="chartAcoes"></canvas></div>
+          <div class="chart-wrap"><canvas id="chartEsfera"></canvas></div>
         </div>
       </div>
 
       <div class="card">
         <div class="card-header">
+          <h3>Principais Ações / Funções e Despesas Temáticas</h3>
+          <span class="hint">Top 8 por volume empenhado no recorte</span>
+        </div>
+        <div class="chart-wrap"><canvas id="chartAcoes"></canvas></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
           <div>
-            <h3>Detalhamento por Órgão, Unidade Orçamentária (UO) e Ação</h3>
-            <p class="card-desc">Dados extraídos do SICONFI (Tesouro Nacional — RREO). Clique em "Exportar CSV" para auditar localmente.</p>
+            <h3>Detalhamento por Ano, Órgão, Unidade Orçamentária (UO) e Ação</h3>
+            <p class="card-desc">Série 2020–2026 extraída do SICONFI (Tesouro Nacional — RREO).</p>
           </div>
           <button class="btn btn-outline btn-sm" id="btnExportOrcamento" type="button">Exportar CSV</button>
         </div>
@@ -107,10 +160,10 @@
           <table>
             <thead>
               <tr>
-                <th>Esfera</th>
-                <th>UF / Município</th>
-                <th>Órgão</th>
-                <th>Unidade Orçamentária</th>
+                <th>Ano</th>
+                <th>Esfera / UF</th>
+                <th>Temática</th>
+                <th>Órgão / UO</th>
                 <th>Ação / Função</th>
                 <th class="num">Dotação Atualizada</th>
                 <th class="num">Empenhado</th>
@@ -124,22 +177,22 @@
       </div>
     </section>
 
-    <!-- TAB 2: CONTRATAÇÕES & FAVORECIDOS -->
+    <!-- TAB 2: CONTRATAÇÕES, CONVÊNIOS, DIÁRIAS & CONSULTORIAS -->
     <section class="tab-panel" id="tab-contratacoes">
       <div class="kpi-grid" id="kpiContratacoes"></div>
 
       <div class="charts-grid two-col">
         <div class="card">
           <div class="card-header">
-            <h3>Contratações por Modalidade (PNCP)</h3>
-            <span class="hint">Pregão Eletrônico × Dispensa × Inexigibilidade</span>
+            <h3>Distribuição por Instrumento / Gasto</h3>
+            <span class="hint">Contratos × Convênios × Diárias × Consultorias</span>
           </div>
           <div class="chart-wrap"><canvas id="chartModalidades"></canvas></div>
         </div>
         <div class="card">
           <div class="card-header">
-            <h3>Top Favorecidos / Fornecedores</h3>
-            <span class="hint">Volume contratado na amostra monitorada</span>
+            <h3>Top Favorecidos / Beneficiários</h3>
+            <span class="hint">Fornecedores, convenentes ou consultorias</span>
           </div>
           <div class="chart-wrap"><canvas id="chartFavorecidos"></canvas></div>
         </div>
@@ -148,8 +201,8 @@
       <div class="card">
         <div class="card-header">
           <div>
-            <h3>Processos Licitatórios, Contratações e Favorecidos</h3>
-            <p class="card-desc">Registros públicos do Portal Nacional de Contratações Públicas (PNCP) nas três esferas.</p>
+            <h3>Contratos, Convênios, Diárias, Consultorias e Favorecidos</h3>
+            <p class="card-desc">Use o filtro <strong>Instrumento / Gasto</strong> ou <strong>Despesa Temática</strong> acima para auditar categorias específicas.</p>
           </div>
           <button class="btn btn-outline btn-sm" id="btnExportContratacoes" type="button">Exportar CSV</button>
         </div>
@@ -157,14 +210,14 @@
           <table>
             <thead>
               <tr>
-                <th>Data</th>
+                <th>Ano / Data</th>
                 <th>Esfera / UF</th>
-                <th>Órgão Contratante</th>
-                <th>Modalidade</th>
+                <th>Instrumento &amp; Temática</th>
+                <th>Órgão</th>
                 <th>Favorecido / CNPJ</th>
                 <th>Objeto</th>
-                <th class="num">Valor Contratado</th>
-                <th>Edital</th>
+                <th class="num">Valor</th>
+                <th>Fonte</th>
               </tr>
             </thead>
             <tbody id="tbodyContratacoes"></tbody>
@@ -181,7 +234,7 @@
         <div class="card">
           <div class="card-header">
             <h3>Emendas por Modalidade / Tipo</h3>
-            <span class="hint">Classificação estritamente orçamentária (RP6, RP7, RP8, Especial)</span>
+            <span class="hint">Classificação orçamentária (RP6, RP7, RP8, Especial)</span>
           </div>
           <div class="chart-wrap"><canvas id="chartEmendasTipo"></canvas></div>
         </div>
@@ -197,8 +250,8 @@
       <div class="card">
         <div class="card-header">
           <div>
-            <h3>Execução Detalhada de Emendas Parlamentares</h3>
-            <p class="card-desc">Monitoramento técnico de alocação, empenho, liquidação e pagamento sem juízo político ou partidário.</p>
+            <h3>Execução Detalhada de Emendas Parlamentares (2020–2026)</h3>
+            <p class="card-desc">Monitoramento técnico de alocação, temática, empenho, liquidação e pagamento.</p>
           </div>
           <button class="btn btn-outline btn-sm" id="btnExportEmendas" type="button">Exportar CSV</button>
         </div>
@@ -206,14 +259,14 @@
           <table>
             <thead>
               <tr>
-                <th>Código</th>
+                <th>Ano / Código</th>
                 <th>Tipo / Modalidade</th>
+                <th>Temática</th>
                 <th>UF / Localidade</th>
                 <th>Função / Área</th>
                 <th class="num">Empenhado</th>
                 <th class="num">Liquidado</th>
                 <th class="num">Pago</th>
-                <th class="num">% Pago</th>
               </tr>
             </thead>
             <tbody id="tbodyEmendas"></tbody>
@@ -225,7 +278,7 @@
     <!-- TAB 4: ANÁLISES CRUZADAS & INCONSISTÊNCIAS -->
     <section class="tab-panel" id="tab-cruzamentos">
       <div class="info-banner">
-        <strong>Metodologia de Cruzamento Multi-Fonte:</strong> O motor diário cruza dados do <em>SICONFI (Tesouro Nacional)</em>, <em>PNCP</em> e <em>Emendas Parlamentares</em> para identificar divergências técnicas (baixa liquidação, suplementações atípicas, concentração em contratações diretas ou emendas sem execução local). Os apontamentos são indicativos técnicos para verificação cidadã, não constituindo juízo de mérito ou acusação.
+        <strong>Metodologia de Cruzamento Multi-Fonte:</strong> O motor diário cruza dados do <em>SICONFI</em>, <em>PNCP</em>, <em>Convênios/Diárias/Consultorias</em> e <em>Emendas Parlamentares</em> (2020–2026) para identificar divergências técnicas por território e temática, sem juízo político ou partidário.
       </div>
 
       <div class="severity-filters">
@@ -245,7 +298,7 @@
           <div class="card-header">
             <h3>Repositório de Relatórios Diários</h3>
           </div>
-          <p class="card-desc">Selecione uma data para consultar o relatório executivo histórico ou copie o link permanente.</p>
+          <p class="card-desc">Relatórios estruturados (Introdução, Contexto, Dados, Análise, Discussão, Considerações e Proposições Práticas).</p>
           <ul class="reports-list" id="reportsList"></ul>
         </aside>
 
@@ -266,7 +319,6 @@
     </section>
   </main>
 
-  <!-- MODAL GLOSSÁRIO CIDADÃO -->
   <dialog id="glossaryModal" class="modal">
     <div class="modal-card">
       <div class="modal-header">
@@ -275,18 +327,14 @@
       </div>
       <div class="modal-body">
         <dl class="glossary-list">
-          <dt>Dotação Inicial (LOA) e Dotação Atualizada</dt>
-          <dd>É o valor previsto na Lei Orçamentária Anual (LOA) para aquela área. A dotação atualizada inclui créditos adicionais abertos ao longo do ano.</dd>
-          <dt>Empenhado</dt>
-          <dd>É a reserva do dinheiro no orçamento público quando o governo assume um compromisso (ex.: assina um contrato).</dd>
-          <dt>Liquidado</dt>
-          <dd>É a confirmação técnica de que o produto foi entregue ou o serviço/obra foi executado conforme combinado.</dd>
-          <dt>Pago</dt>
-          <dd>É a transferência efetiva do dinheiro ao fornecedor ou beneficiário após a liquidação.</dd>
-          <dt>Dispensa e Inexigibilidade de Licitação</dt>
-          <dd>Formas de contratação direta previstas na Lei nº 14.133/2021 (emergência, baixo valor ou fornecedor exclusivo). São legais, mas exigem justificativa técnica transparente.</dd>
-          <dt>Emendas Parlamentares (RP6, RP7, RP8 e Especial)</dt>
-          <dd>Recursos indicados por parlamentares no orçamento federal para obras e serviços em estados e municípios. RP6 = Individual; RP7 = Bancada Estadual; RP8 = Comissão.</dd>
+          <dt>Dotação Inicial e Atualizada</dt>
+          <dd>Valor previsto na LOA e seu saldo após créditos adicionais ao longo do ano.</dd>
+          <dt>Empenhado, Liquidado e Pago</dt>
+          <dd>Reserva do recurso (empenho), confirmação da entrega do bem/obra (liquidação) e transferência financeira (pagamento).</dd>
+          <dt>Convênios, Diárias e Consultorias</dt>
+          <dd>Instrumentos específicos monitorados no painel para verificar repasses voluntários, despesas com deslocamentos e contratações técnicas especializadas.</dd>
+          <dt>Despesas Temáticas</dt>
+          <dd>Classificação transversal (Indígena, Mulher, Meio Ambiente, Saúde, Defesa, Transportes, etc.) para facilitar o controle social por área de interesse.</dd>
         </dl>
       </div>
     </div>
@@ -294,8 +342,8 @@
 
   <footer class="footer">
     <div class="container footer-inner">
-      <p>Observatório Orçamentário Cidadão — Projeto aberto de transparência técnica e controle social.</p>
-      <p>Fontes oficiais: SICONFI (Tesouro Nacional) · PNCP · Portal da Transparência / Dados Abertos · IBGE.</p>
+      <p>Observatório Orçamentário Cidadão — Série 2020–2026 | Projeto aberto de transparência técnica e controle social.</p>
+      <p>Fontes: SICONFI (Tesouro Nacional) · PNCP · Portal da Transparência / Transferegov · IBGE.</p>
     </div>
   </footer>
 
