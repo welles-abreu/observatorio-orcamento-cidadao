@@ -27,17 +27,23 @@
 
   function getFilters() {
     return {
+      ano: el('filterAno').value,
       esfera: el('filterEsfera').value,
       uf: el('filterUF').value,
       municipio: el('filterMunicipio').value,
+      tematica: el('filterTematica').value,
+      instrumento: el('filterInstrumento').value,
       search: el('filterSearch').value.trim().toLowerCase(),
     };
   }
 
-  function matchesFilters(item, f) {
-    if (f.esfera !== 'Todas' && item.esfera && item.esfera !== f.esfera) return false;
+  function matchesFilters(item, f, checkInstrument = false) {
+    if (f.ano !== 'Todos' && item.ano && String(item.ano) !== f.ano) return false;
+    if (f.esfera !== 'Todas' && item.esfera && item.esfera !== 'Todas' && item.esfera !== f.esfera) return false;
     if (f.uf !== 'Todas' && item.uf && item.uf !== f.uf) return false;
     if (f.municipio !== 'Todos' && item.municipio && item.municipio !== f.municipio) return false;
+    if (f.tematica !== 'Todas' && item.tematica && item.tematica !== f.tematica) return false;
+    if (checkInstrument && f.instrumento !== 'Todos' && item.instrumento && item.instrumento !== f.instrumento) return false;
     if (f.search) {
       const hay = JSON.stringify(item).toLowerCase();
       if (!hay.includes(f.search)) return false;
@@ -47,15 +53,13 @@
 
   function populateGeoFilters() {
     const ufs = new Set();
-    const muns = new Set();
     const d = state.data;
     [...(d.orcamento || []), ...(d.contratacoes || []), ...(d.emendas || [])].forEach((r) => {
       if (r.uf) ufs.add(r.uf);
-      if (r.municipio) muns.add(r.municipio);
     });
 
     const ufSelect = el('filterUF');
-    ufSelect.innerHTML = '<option value="Todas">Todos os Estados + Nacional</option>';
+    ufSelect.innerHTML = '<option value="Todas">Todos os Estados</option>';
     [...ufs].sort().forEach((u) => {
       const opt = document.createElement('option');
       opt.value = u;
@@ -101,13 +105,28 @@
     const totPag = rows.reduce((s, r) => s + (r.pago || 0), 0);
 
     el('kpiOrcamento').innerHTML = `
-      <div class="kpi-card"><div class="kpi-label">Dotação Atualizada</div><div class="kpi-value">${fmtBRL(totDot)}</div><div class="kpi-sub">${rows.length} ações/funções filtradas</div></div>
+      <div class="kpi-card"><div class="kpi-label">Dotação Atualizada</div><div class="kpi-value">${fmtBRL(totDot)}</div><div class="kpi-sub">${rows.length} registros (2020–2026)</div></div>
       <div class="kpi-card"><div class="kpi-label">Despesas Empenhadas</div><div class="kpi-value">${fmtBRL(totEmp)}</div><div class="kpi-sub">${fmtPct(totEmp, totDot)} da dotação</div></div>
       <div class="kpi-card"><div class="kpi-label">Despesas Liquidadas</div><div class="kpi-value">${fmtBRL(totLiq)}</div><div class="kpi-sub">${fmtPct(totLiq, totEmp)} do empenhado</div></div>
-      <div class="kpi-card"><div class="kpi-label">Despesas Pagas (Est./Real)</div><div class="kpi-value">${fmtBRL(totPag)}</div><div class="kpi-sub">${fmtPct(totPag, totLiq)} do liquidado</div></div>
+      <div class="kpi-card"><div class="kpi-label">Despesas Pagas</div><div class="kpi-value">${fmtBRL(totPag)}</div><div class="kpi-sub">${fmtPct(totPag, totLiq)} do liquidado</div></div>
     `;
 
-    // Chart por Esfera
+    // Evolução 2020-2026
+    const anos = [...new Set(rows.map((r) => r.ano).filter(Boolean))].sort();
+    const sumAno = (yr, key) => rows.filter((r) => r.ano === yr).reduce((s, r) => s + (r[key] || 0), 0);
+    renderChart('chartEvolucao', {
+      type: 'line',
+      data: {
+        labels: anos,
+        datasets: [
+          { label: 'Dotação Atualizada', data: anos.map((y) => sumAno(y, 'dotacao_atualizada')), borderColor: '#64748b', tension: 0.25 },
+          { label: 'Empenhado', data: anos.map((y) => sumAno(y, 'empenhado')), borderColor: '#0b4f6c', tension: 0.25 },
+          { label: 'Liquidado', data: anos.map((y) => sumAno(y, 'liquidado')), borderColor: '#1b8a5a', tension: 0.25 },
+        ],
+      },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } },
+    });
+
     const esferas = ['Federal', 'Estadual', 'Municipal'];
     const sumBy = (esf, key) => rows.filter((r) => r.esfera === esf).reduce((s, r) => s + (r[key] || 0), 0);
     renderChart('chartEsfera', {
@@ -123,16 +142,16 @@
       options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } },
     });
 
-    // Top 8 Ações
     const acaoMap = {};
     rows.forEach((r) => {
-      acaoMap[r.acao] = (acaoMap[r.acao] || 0) + (r.empenhado || 0);
+      const lbl = `${r.tematica || 'Outros'} — ${r.acao}`;
+      acaoMap[lbl] = (acaoMap[lbl] || 0) + (r.empenhado || 0);
     });
     const topAcoes = Object.entries(acaoMap).sort((a, b) => b[1] - a[1]).slice(0, 8);
     renderChart('chartAcoes', {
       type: 'bar',
       data: {
-        labels: topAcoes.map((x) => x[0].slice(0, 28)),
+        labels: topAcoes.map((x) => x[0].slice(0, 34)),
         datasets: [{ label: 'Empenhado (R$)', data: topAcoes.map((x) => x[1]), backgroundColor: '#0b4f6c' }],
       },
       options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } },
@@ -148,10 +167,10 @@
       .map(
         (r) => `
       <tr>
-        <td><span class="pill">${esc(r.esfera)}</span></td>
-        <td>${esc(r.uf)} / ${esc(r.municipio)}</td>
-        <td>${esc(r.orgao)}</td>
-        <td>${esc(r.unidade_orcamentaria)}</td>
+        <td><code>${esc(r.ano || 2026)}</code></td>
+        <td><span class="pill">${esc(r.esfera)}</span><br><small class="hint">${esc(r.uf)} / ${esc(r.municipio)}</small></td>
+        <td><span class="pill">${esc(r.tematica || 'Geral')}</span></td>
+        <td><strong>${esc(r.orgao)}</strong><br><small class="hint">${esc(r.unidade_orcamentaria)}</small></td>
         <td>${esc(r.acao)}</td>
         <td class="num">${fmtBRL(r.dotacao_atualizada)}</td>
         <td class="num">${fmtBRL(r.empenhado)}</td>
@@ -163,28 +182,29 @@
   }
 
   function renderContratacoes(f) {
-    const rows = (state.data.contratacoes || []).filter((r) => matchesFilters(r, f));
+    const rows = (state.data.contratacoes || []).filter((r) => matchesFilters(r, f, true));
     const totVal = rows.reduce((s, r) => s + (r.valor_contratado || 0), 0);
-    const dispRows = rows.filter((r) => /dispensa|inexigibilidade/i.test(r.modalidade || ''));
-    const dispVal = dispRows.reduce((s, r) => s + (r.valor_contratado || 0), 0);
-    const favCount = new Set(rows.map((r) => r.favorecido_cnpj)).size;
+    const convVal = rows.filter((r) => r.instrumento === 'Convênios').reduce((s, r) => s + (r.valor_contratado || 0), 0);
+    const diarVal = rows.filter((r) => r.instrumento === 'Diárias').reduce((s, r) => s + (r.valor_contratado || 0), 0);
+    const consVal = rows.filter((r) => r.instrumento === 'Consultorias').reduce((s, r) => s + (r.valor_contratado || 0), 0);
 
     el('kpiContratacoes').innerHTML = `
-      <div class="kpi-card"><div class="kpi-label">Volume Contratado (PNCP)</div><div class="kpi-value">${fmtBRL(totVal)}</div><div class="kpi-sub">${rows.length} processos na amostra</div></div>
-      <div class="kpi-card"><div class="kpi-label">Contratações Diretas</div><div class="kpi-value">${fmtBRL(dispVal)}</div><div class="kpi-sub">${fmtPct(dispVal, totVal)} do volume (${dispRows.length} atos)</div></div>
-      <div class="kpi-card"><div class="kpi-label">Favorecidos Distintos</div><div class="kpi-value">${favCount}</div><div class="kpi-sub">Fornecedores identificados</div></div>
-      <div class="kpi-card"><div class="kpi-label">Ticket Médio</div><div class="kpi-value">${fmtBRL(rows.length ? totVal / rows.length : 0)}</div><div class="kpi-sub">Valor médio por contratação</div></div>
+      <div class="kpi-card"><div class="kpi-label">Total Instrumentos</div><div class="kpi-value">${fmtBRL(totVal)}</div><div class="kpi-sub">${rows.length} registros no recorte</div></div>
+      <div class="kpi-card"><div class="kpi-label">Convênios &amp; Repasses</div><div class="kpi-value">${fmtBRL(convVal)}</div><div class="kpi-sub">Transferências voluntárias</div></div>
+      <div class="kpi-card"><div class="kpi-label">Consultorias Técnicas</div><div class="kpi-value">${fmtBRL(consVal)}</div><div class="kpi-sub">Serviços especializados</div></div>
+      <div class="kpi-card"><div class="kpi-label">Diárias &amp; Passagens</div><div class="kpi-value">${fmtBRL(diarVal)}</div><div class="kpi-sub">Gastos com deslocamentos</div></div>
     `;
 
-    const modMap = {};
+    const instMap = {};
     rows.forEach((r) => {
-      modMap[r.modalidade] = (modMap[r.modalidade] || 0) + (r.valor_contratado || 0);
+      const k = r.instrumento || r.modalidade || 'Outros';
+      instMap[k] = (instMap[k] || 0) + (r.valor_contratado || 0);
     });
     renderChart('chartModalidades', {
       type: 'doughnut',
       data: {
-        labels: Object.keys(modMap),
-        datasets: [{ data: Object.values(modMap), backgroundColor: ['#0b4f6c', '#c77d00', '#b42318', '#1b8a5a', '#64748b'] }],
+        labels: Object.keys(instMap),
+        datasets: [{ data: Object.values(instMap), backgroundColor: ['#0b4f6c', '#1b8a5a', '#c77d00', '#b42318', '#6366f1'] }],
       },
       options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } },
     });
@@ -199,14 +219,14 @@
       type: 'bar',
       data: {
         labels: topFav.map((x) => x[0].slice(0, 26)),
-        datasets: [{ label: 'Valor Contratado (R$)', data: topFav.map((x) => x[1]), backgroundColor: '#1b8a5a' }],
+        datasets: [{ label: 'Valor (R$)', data: topFav.map((x) => x[1]), backgroundColor: '#1b8a5a' }],
       },
       options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } },
     });
 
     const tbody = el('tbodyContratacoes');
     if (!rows.length) {
-      tbody.innerHTML = '<tr><td colspan="8">Nenhuma contratação encontrada para os filtros selecionados.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="8">Nenhum contrato, convênio, diária ou consultoria encontrado para os filtros.</td></tr>';
       return;
     }
     tbody.innerHTML = rows
@@ -214,32 +234,27 @@
       .map(
         (r) => `
       <tr>
-        <td>${esc(r.data_publicacao)}</td>
-        <td><span class="pill">${esc(r.esfera)}</span> ${esc(r.uf)}</td>
-        <td>${esc(r.orgao)}<br><small class="hint">${esc(r.municipio)}</small></td>
-        <td>${esc(r.modalidade)}</td>
+        <td><code>${esc(r.ano || 2026)}</code><br><small class="hint">${esc(r.data_publicacao)}</small></td>
+        <td><span class="pill">${esc(r.esfera)}</span> ${esc(r.uf)}<br><small class="hint">${esc(r.municipio)}</small></td>
+        <td><strong>${esc(r.instrumento || 'Contratos & Licitações')}</strong><br><small class="hint">${esc(r.tematica || 'Geral')} · ${esc(r.modalidade)}</small></td>
+        <td>${esc(r.orgao)}</td>
         <td><strong>${esc(r.favorecido_nome)}</strong><br><small class="hint">${esc(r.favorecido_cnpj)}</small></td>
         <td>${esc(r.objeto)}</td>
         <td class="num">${fmtBRL(r.valor_contratado)}</td>
-        <td><a href="${esc(r.link_oficial)}" target="_blank" rel="noopener">PNCP ↗</a></td>
+        <td><a href="${esc(r.link_oficial)}" target="_blank" rel="noopener">Consultar ↗</a></td>
       </tr>`
       )
       .join('');
   }
 
   function renderEmendas(f) {
-    const rows = (state.data.emendas || []).filter((r) => {
-      if (f.uf !== 'Todas' && r.uf !== f.uf) return false;
-      if (f.municipio !== 'Todos' && r.municipio !== f.municipio) return false;
-      if (f.search && !JSON.stringify(r).toLowerCase().includes(f.search)) return false;
-      return true;
-    });
+    const rows = (state.data.emendas || []).filter((r) => matchesFilters(r, f));
     const emp = rows.reduce((s, r) => s + (r.empenhado || 0), 0);
     const liq = rows.reduce((s, r) => s + (r.liquidado || 0), 0);
     const pag = rows.reduce((s, r) => s + (r.pago || 0), 0);
 
     el('kpiEmendas').innerHTML = `
-      <div class="kpi-card"><div class="kpi-label">Emendas Monitoradas</div><div class="kpi-value">${rows.length}</div><div class="kpi-sub">Registros no recorte</div></div>
+      <div class="kpi-card"><div class="kpi-label">Emendas Monitoradas</div><div class="kpi-value">${rows.length}</div><div class="kpi-sub">Série 2020–2026</div></div>
       <div class="kpi-card"><div class="kpi-label">Total Empenhado</div><div class="kpi-value">${fmtBRL(emp)}</div><div class="kpi-sub">Recurso reservado</div></div>
       <div class="kpi-card"><div class="kpi-label">Total Liquidado</div><div class="kpi-value">${fmtBRL(liq)}</div><div class="kpi-sub">${fmtPct(liq, emp)} do empenhado</div></div>
       <div class="kpi-card"><div class="kpi-label">Total Pago</div><div class="kpi-value">${fmtBRL(pag)}</div><div class="kpi-sub">${fmtPct(pag, emp)} efetivado</div></div>
@@ -286,14 +301,14 @@
       .map(
         (r) => `
       <tr>
-        <td><code>${esc(r.codigo)}</code></td>
+        <td><code>${esc(r.ano || 2026)}</code><br><small class="hint">${esc(r.codigo)}</small></td>
         <td>${esc(r.tipo)}</td>
+        <td><span class="pill">${esc(r.tematica || 'Geral')}</span></td>
         <td>${esc(r.uf)} — ${esc(r.municipio)}</td>
         <td>${esc(r.funcao)}<br><small class="hint">${esc(r.subfuncao)}</small></td>
         <td class="num">${fmtBRL(r.empenhado)}</td>
         <td class="num">${fmtBRL(r.liquidado)}</td>
         <td class="num">${fmtBRL(r.pago)}</td>
-        <td class="num">${fmtPct(r.pago, r.empenhado)}</td>
       </tr>`
       )
       .join('');
@@ -315,7 +330,7 @@
         (a) => `
       <div class="finding-card sev-${esc(a.severidade)}">
         <div class="finding-meta">
-          <span>${esc(a.categoria)} · ${esc(a.esfera)} (${esc(a.uf)})</span>
+          <span>${esc(a.categoria)} · ${esc(a.esfera)} (${esc(a.uf)}) · ${esc(a.tematica || 'Geral')}</span>
           <span>${esc(a.indicador)}</span>
         </div>
         <h4>${esc(a.titulo)}</h4>
@@ -335,6 +350,7 @@
       .replace(/^## (.*)$/gm, '<h2>$1</h2>')
       .replace(/^# (.*)$/gm, '<h1>$1</h1>')
       .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+      .replace(/\*(.*?)\*/g, '<em>$1</em>')
       .replace(/`(.*?)`/g, '<code>$1</code>')
       .replace(/^- (.*)$/gm, '<li>$1</li>')
       .replace(/\n\n/g, '<br><br>');
@@ -347,7 +363,6 @@
       listEl.innerHTML = '<li>Nenhum relatório gerado ainda.</li>';
       return;
     }
-
     const chosen = list.find((r) => r.date === targetDate) || list[0];
     state.selectedReportDate = chosen.date;
 
@@ -417,12 +432,10 @@
       populateGeoFilters();
       renderAll();
 
-      // Deep-link para relatórios (#relatorio/YYYY-MM-DD ou #relatorios)
       const hash = window.location.hash;
       if (hash.startsWith('#relatorio/')) {
-        const dt = hash.replace('#relatorio/', '');
         switchTab('relatorios');
-        renderReports(dt);
+        renderReports(hash.replace('#relatorio/', ''));
       } else if (hash === '#relatorios') {
         switchTab('relatorios');
         renderReports();
@@ -435,7 +448,6 @@
     }
   }
 
-  // Event Listeners
   document.querySelectorAll('.tab-btn').forEach((btn) => {
     btn.addEventListener('click', () => switchTab(btn.dataset.tab));
   });
@@ -446,7 +458,9 @@
     window.location.hash = 'relatorios';
   });
 
-  ['filterEsfera', 'filterMunicipio'].forEach((id) => el(id).addEventListener('change', renderAll));
+  ['filterAno', 'filterEsfera', 'filterMunicipio', 'filterTematica', 'filterInstrumento'].forEach((id) =>
+    el(id).addEventListener('change', renderAll)
+  );
   el('filterUF').addEventListener('change', () => {
     updateMunicipioOptions();
     renderAll();
@@ -454,10 +468,13 @@
   el('filterSearch').addEventListener('input', renderAll);
 
   el('btnResetFilters').addEventListener('click', () => {
+    el('filterAno').value = 'Todos';
     el('filterEsfera').value = 'Todas';
     el('filterUF').value = 'Todas';
     updateMunicipioOptions();
     el('filterMunicipio').value = 'Todos';
+    el('filterTematica').value = 'Todas';
+    el('filterInstrumento').value = 'Todos';
     el('filterSearch').value = '';
     renderAll();
   });
@@ -481,9 +498,9 @@
   el('btnGlossary').addEventListener('click', () => el('glossaryModal').showModal());
   el('btnCloseGlossary').addEventListener('click', () => el('glossaryModal').close());
 
-  el('btnExportOrcamento').addEventListener('click', () => exportCSV('orcamento_siconfi.csv', state.data.orcamento));
-  el('btnExportContratacoes').addEventListener('click', () => exportCSV('contratacoes_pncp.csv', state.data.contratacoes));
-  el('btnExportEmendas').addEventListener('click', () => exportCSV('emendas_parlamentares.csv', state.data.emendas));
+  el('btnExportOrcamento').addEventListener('click', () => exportCSV('orcamento_2020_2026.csv', state.data.orcamento));
+  el('btnExportContratacoes').addEventListener('click', () => exportCSV('instrumentos_2020_2026.csv', state.data.contratacoes));
+  el('btnExportEmendas').addEventListener('click', () => exportCSV('emendas_2020_2026.csv', state.data.emendas));
 
   init();
 })();
