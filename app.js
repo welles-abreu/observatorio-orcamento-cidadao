@@ -2,42 +2,12 @@
   const state = {
     data: null,
     reports: [],
-    activeTab: 'uniao',
+    activeTab: 'visao_geral',
     funcMode: 'funcao', // 'funcao' | 'subfuncao'
     severityFilter: 'todas',
     selectedReportDate: null,
     charts: {},
     lastConsolidatedRows: [],
-  };
-
-  const UF_NAMES = {
-    AC: 'Acre', AL: 'Alagoas', AM: 'Amazonas', AP: 'Amapá', BA: 'Bahia',
-    CE: 'Ceará', DF: 'Distrito Federal', ES: 'Espírito Santo', GO: 'Goiás',
-    MA: 'Maranhão', MG: 'Minas Gerais', MS: 'Mato Grosso do Sul', MT: 'Mato Grosso',
-    PA: 'Pará', PB: 'Paraíba', PE: 'Pernambuco', PI: 'Piauí', PR: 'Paraná',
-    RJ: 'Rio de Janeiro', RN: 'Rio Grande do Norte', RO: 'Rondônia', RR: 'Roraima',
-    RS: 'Rio Grande do Sul', SC: 'Santa Catarina', SE: 'Sergipe', SP: 'São Paulo',
-    TO: 'Tocantins',
-  };
-
-  const UF_IBGE = {
-    RO: 11, AC: 12, AM: 13, RR: 14, PA: 15, AP: 16, TO: 17,
-    MA: 21, PI: 22, CE: 23, RN: 24, PB: 25, PE: 26, AL: 27, SE: 28, BA: 29,
-    MG: 31, ES: 32, RJ: 33, SP: 35, PR: 41, SC: 42, RS: 43,
-    MS: 50, MT: 51, GO: 52, DF: 53,
-  };
-
-  const MUN_IBGE = {
-    'Brasília': 5300108,
-    'São Paulo': 3550308,
-    'Rio de Janeiro': 3304557,
-    'Belo Horizonte': 3106200,
-    'Salvador': 2927408,
-    'Curitiba': 4106902,
-    'Porto Alegre': 4314902,
-    'Recife': 2611606,
-    'Fortaleza': 2304400,
-    'Belém': 1501402,
   };
 
   const el = (id) => document.getElementById(id);
@@ -54,22 +24,41 @@
       ? String(v).trim()
       : 'NA';
 
+  const numOrNull = (v) => {
+    if (v === undefined || v === null || v === '' || v === 'NA') return null;
+    const n = Number(v);
+    return Number.isNaN(n) ? null : n;
+  };
+
   const fmtBRL = (val) =>
     new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(val || 0);
 
   const fmtBRLOrNA = (val) => {
-    if (val === undefined || val === null || val === 'NA' || Number.isNaN(Number(val))) return 'NA';
-    return fmtBRL(Number(val));
+    const n = numOrNull(val);
+    if (n === null) return 'NA';
+    return fmtBRL(n);
   };
 
   const fmtPct = (num, den) => {
-    if (!den || den <= 0 || num === null || num === undefined) return '0,0%';
-    return `${((num / den) * 100).toFixed(1).replace('.', ',')}%`;
+    const n = numOrNull(num);
+    const d = numOrNull(den);
+    if (n === null || d === null || d <= 0) return '0,0%';
+    return `${((n / d) * 100).toFixed(1).replace('.', ',')}%`;
   };
+
+  const isFederal = (item) => !item?.esfera || String(item.esfera).toLowerCase() === 'federal';
+
+  function getOrgaoLabel(item) {
+    const cod = na(item.codigo_orgao);
+    const desc = na(item.descricao_orgao || item.orgao);
+    if (cod !== 'NA' && desc !== 'NA') return `${cod} - ${desc}`;
+    return desc !== 'NA' ? desc : cod;
+  }
 
   function getFilters() {
     return {
       ano: el('filterAno').value,
+      orgao: el('filterOrgao').value,
       tematica: el('filterTematica').value,
       instrumento: el('filterInstrumento').value,
       search: el('filterSearch').value.trim().toLowerCase(),
@@ -77,7 +66,13 @@
   }
 
   function matchesFilters(item, f, checkInstrument = false) {
+    if (!isFederal(item)) return false;
     if (f.ano !== 'Todos' && item.ano && String(item.ano) !== f.ano) return false;
+    if (f.orgao !== 'Todos') {
+      const itemOrgaoKey = na(item.codigo_orgao) !== 'NA' ? na(item.codigo_orgao) : na(item.descricao_orgao || item.orgao);
+      const itemOrgaoDesc = na(item.descricao_orgao || item.orgao);
+      if (itemOrgaoKey !== f.orgao && itemOrgaoDesc !== f.orgao) return false;
+    }
     if (f.tematica !== 'Todas' && item.tematica && item.tematica !== f.tematica) return false;
     if (checkInstrument && f.instrumento !== 'Todos' && item.instrumento && item.instrumento !== f.instrumento) return false;
     if (f.search) {
@@ -95,133 +90,201 @@
     state.charts[id] = new Chart(ctx, config);
   }
 
-  function buildSiconfiUrl(idEnte, anoFilter, anexo) {
-    const refYear = state.data?.metadata?.exercicio || 2026;
-    const yr = anoFilter === 'Todos' ? refYear : Number(anoFilter);
-    const per = yr < refYear ? 6 : 4;
-    return `https://apidatalake.tesouro.gov.br/ords/siconfi/tt/rreo?an_exercicio=${yr}&nr_periodo=${per}&co_tipo_demonstrativo=RREO&no_anexo=${encodeURIComponent(anexo)}&id_ente=${idEnte}`;
-  }
+  function populateOrgaoSelectors() {
+    const orgaoMap = new Map();
+    const addOrgao = (r) => {
+      if (!isFederal(r)) return;
+      const desc = na(r.descricao_orgao || r.orgao);
+      const cod = na(r.codigo_orgao);
+      if (desc === 'NA' && cod === 'NA') return;
+      const key = cod !== 'NA' ? cod : desc;
+      if (!orgaoMap.has(key)) {
+        orgaoMap.set(key, cod !== 'NA' && desc !== 'NA' ? `${cod} — ${desc}` : desc);
+      }
+    };
 
-  function renderSourceLinks(containerId, idEnte, entityLabel, anoFilter) {
-    const container = el(containerId);
-    if (!container) return;
-    if (!idEnte || idEnte === 'NA') {
-      container.innerHTML = `<span class="hint">Fonte oficial: SICONFI / Tesouro Nacional (código de ente não informado).</span>`;
-      return;
-    }
-    const urlAnexo01 = buildSiconfiUrl(idEnte, anoFilter, 'RREO-Anexo 01');
-    const urlAnexo02 = buildSiconfiUrl(idEnte, anoFilter, 'RREO-Anexo 02');
-    const urlPortal = 'https://siconfi.tesouro.gov.br/siconfi/pages/public/consulta_finbra/finbra_list.jsf';
+    (state.data?.orcamento || []).forEach(addOrgao);
+    (state.data?.contratacoes || []).forEach(addOrgao);
 
-    container.innerHTML = `
-      <span class="hint"><strong>Fontes Auditáveis (${esc(entityLabel)} · Ente ${esc(idEnte)}):</strong></span>
-      <a class="source-link-pill" href="${esc(urlAnexo01)}" target="_blank" rel="noopener">API SICONFI Anexo 01 ↗</a>
-      <a class="source-link-pill" href="${esc(urlAnexo02)}" target="_blank" rel="noopener">API SICONFI Anexo 02 ↗</a>
-      <a class="source-link-pill" href="${esc(urlPortal)}" target="_blank" rel="noopener">Portal SICONFI (STN) ↗</a>
-    `;
-  }
+    const sorted = [...orgaoMap.entries()].sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'));
+    const targets = [el('filterOrgao'), el('detalhamentoOrgaoFilter')].filter(Boolean);
 
-  function renderAnexo01(containerId, rows, esfera, uf, municipio, anoFilter) {
-    const container = el(containerId);
-    if (!container) return;
-
-    const anexoList = state.data?.balanco_financeiro || state.data?.anexo01 || [];
-    const matchedAnexo = anexoList.filter((a) => {
-      if (a.esfera && a.esfera !== esfera) return false;
-      if (uf && a.uf && a.uf !== uf) return false;
-      if (municipio && a.municipio && a.municipio !== municipio) return false;
-      if (anoFilter !== 'Todos' && a.ano && String(a.ano) !== anoFilter) return false;
-      return true;
+    targets.forEach((sel) => {
+      const prev = sel.value;
+      sel.innerHTML = '<option value="Todos">Todos os Órgãos Federais</option>';
+      sorted.forEach(([key, label]) => {
+        const opt = document.createElement('option');
+        opt.value = key;
+        opt.textContent = label;
+        sel.appendChild(opt);
+      });
+      if (prev && orgaoMap.has(prev)) sel.value = prev;
     });
+  }
 
-    let recPrev = null;
-    let recReal = null;
-    let dotAtu = 0;
-    let emp = 0;
-    let liq = 0;
-    let pag = null;
-    let rp = 0;
+  function getFederalOrcamentoRows(f) {
+    return (state.data?.orcamento || []).filter((r) => matchesFilters(r, f));
+  }
 
-    if (matchedAnexo.length) {
-      recPrev = matchedAnexo.reduce((s, a) => s + (a.receita_prevista || 0), 0);
-      recReal = matchedAnexo.reduce((s, a) => s + (a.receita_realizada || 0), 0);
-      dotAtu = matchedAnexo.reduce((s, a) => s + (a.despesa_dotacao ?? a.dotacao_atualizada ?? 0), 0);
-      emp = matchedAnexo.reduce((s, a) => s + (a.despesa_empenhada ?? a.empenhado ?? 0), 0);
-      liq = matchedAnexo.reduce((s, a) => s + (a.despesa_liquidada ?? a.liquidado ?? 0), 0);
-      const hasPagoA = matchedAnexo.some((a) => a.despesa_paga != null || a.pago != null);
-      pag = hasPagoA ? matchedAnexo.reduce((s, a) => s + (a.despesa_paga ?? a.pago ?? 0), 0) : null;
-      rp = matchedAnexo.reduce((s, a) => s + (a.restos_a_pagar ?? Math.max(0, (a.despesa_empenhada ?? 0) - (a.despesa_liquidada ?? 0))), 0);
-    } else {
-      const baseRows = rows.filter((r) => r.nivel !== 'subfuncao');
-      dotAtu = baseRows.reduce((s, r) => s + (r.dotacao_atualizada || 0), 0);
-      emp = baseRows.reduce((s, r) => s + (r.empenhado || 0), 0);
-      liq = baseRows.reduce((s, r) => s + (r.liquidado || 0), 0);
-      const hasPago = baseRows.some((r) => r.pago !== null && r.pago !== undefined && r.pago !== 'NA');
-      pag = hasPago ? baseRows.reduce((s, r) => s + (Number(r.pago) || 0), 0) : null;
-      rp = baseRows.reduce((s, r) => s + (r.inscrito_rp ?? Math.max(0, (r.empenhado || 0) - (r.liquidado || 0))), 0);
+  function sumNullable(rows, key) {
+    const valid = rows.map((r) => numOrNull(r[key])).filter((v) => v !== null);
+    if (!valid.length) return null;
+    return valid.reduce((s, v) => s + v, 0);
+  }
+
+  function renderVisaoGeral(f) {
+    const rows = getFederalOrcamentoRows(f).filter((r) => r.nivel !== 'subfuncao');
+    const resumoAnualRaw = Array.isArray(state.data?.resumo_anual) ? state.data.resumo_anual : null;
+
+    let ploa = sumNullable(rows, 'ploa');
+    let dotIni = sumNullable(rows, 'dotacao_inicial');
+    let dotAtu = sumNullable(rows, 'dotacao_atualizada');
+    let emp = sumNullable(rows, 'empenhado');
+    let liq = sumNullable(rows, 'liquidado');
+    let pag = sumNullable(rows, 'pago');
+
+    // If no organ/tematica/search filter is active and resumo_anual is provided, prefer resumo_anual totals
+    const noSubFilter = f.orgao === 'Todos' && f.tematica === 'Todas' && !f.search;
+    if (resumoAnualRaw && resumoAnualRaw.length && noSubFilter) {
+      const filteredResumo = f.ano === 'Todos'
+        ? resumoAnualRaw
+        : resumoAnualRaw.filter((a) => String(a.ano) === f.ano);
+      if (filteredResumo.length) {
+        const rPloa = sumNullable(filteredResumo, 'ploa');
+        const rDotIni = sumNullable(filteredResumo, 'dotacao_inicial');
+        const rDotAtu = sumNullable(filteredResumo, 'dotacao_atualizada');
+        const rEmp = sumNullable(filteredResumo, 'empenhado');
+        const rLiq = sumNullable(filteredResumo, 'liquidado');
+        const rPag = sumNullable(filteredResumo, 'pago');
+        if (rPloa !== null) ploa = rPloa;
+        if (rDotIni !== null) dotIni = rDotIni;
+        if (rDotAtu !== null) dotAtu = rDotAtu;
+        if (rEmp !== null) emp = rEmp;
+        if (rLiq !== null) liq = rLiq;
+        if (rPag !== null) pag = rPag;
+      }
     }
 
-    container.innerHTML = `
+    el('kpiVisaoGeral').innerHTML = `
       <div class="kpi-card kpi-receita">
-        <div class="kpi-label">Receita Prevista</div>
-        <div class="kpi-value">${fmtBRLOrNA(recPrev)}</div>
-        <div class="kpi-sub">Anexo 01 (SICONFI)</div>
+        <div class="kpi-label">PLOA</div>
+        <div class="kpi-value">${fmtBRLOrNA(ploa)}</div>
+        <div class="kpi-sub">Projeto de Lei Orçamentária</div>
       </div>
       <div class="kpi-card kpi-receita">
-        <div class="kpi-label">Receita Realizada</div>
-        <div class="kpi-value">${fmtBRLOrNA(recReal)}</div>
-        <div class="kpi-sub">${recPrev ? fmtPct(recReal, recPrev) + ' da prevista' : 'Aguardando Anexo 01'}</div>
+        <div class="kpi-label">Dotação Inicial</div>
+        <div class="kpi-value">${fmtBRLOrNA(dotIni)}</div>
+        <div class="kpi-sub">LOA aprovada</div>
       </div>
       <div class="kpi-card kpi-despesa">
         <div class="kpi-label">Dotação Atualizada</div>
-        <div class="kpi-value">${fmtBRL(dotAtu)}</div>
-        <div class="kpi-sub">${rows.length} registros no recorte</div>
+        <div class="kpi-value">${fmtBRLOrNA(dotAtu)}</div>
+        <div class="kpi-sub">${rows.length} registros SIOP</div>
       </div>
       <div class="kpi-card kpi-despesa">
-        <div class="kpi-label">Despesa Empenhada</div>
-        <div class="kpi-value">${fmtBRL(emp)}</div>
-        <div class="kpi-sub">${fmtPct(emp, dotAtu)} da dotação</div>
+        <div class="kpi-label">Empenhado</div>
+        <div class="kpi-value">${fmtBRLOrNA(emp)}</div>
+        <div class="kpi-sub">${dotAtu ? fmtPct(emp, dotAtu) + ' da dotação' : 'Execução orçamentária'}</div>
       </div>
       <div class="kpi-card kpi-despesa">
-        <div class="kpi-label">Despesa Liquidada</div>
-        <div class="kpi-value">${fmtBRL(liq)}</div>
-        <div class="kpi-sub">${fmtPct(liq, emp)} do empenhado</div>
-      </div>
-      <div class="kpi-card kpi-despesa">
-        <div class="kpi-label">Despesa Paga</div>
-        <div class="kpi-value">${fmtBRLOrNA(pag)}</div>
-        <div class="kpi-sub">${pag !== null ? fmtPct(pag, liq) + ' do liquidado' : 'Não informado na origem'}</div>
+        <div class="kpi-label">Liquidado</div>
+        <div class="kpi-value">${fmtBRLOrNA(liq)}</div>
+        <div class="kpi-sub">${emp ? fmtPct(liq, emp) + ' do empenhado' : 'Entrega verificada'}</div>
       </div>
       <div class="kpi-card kpi-rp">
-        <div class="kpi-label">Restos a Pagar (RP)</div>
-        <div class="kpi-value">${fmtBRL(rp)}</div>
-        <div class="kpi-sub">Empenhado − Liquidado</div>
+        <div class="kpi-label">Pago</div>
+        <div class="kpi-value">${fmtBRLOrNA(pag)}</div>
+        <div class="kpi-sub">${liq && pag !== null ? fmtPct(pag, liq) + ' do liquidado' : 'Desembolso financeiro'}</div>
       </div>
     `;
+
+    // Annual Evolution Chart (2020-2026)
+    let annualSeries = [];
+    if (resumoAnualRaw && resumoAnualRaw.length && noSubFilter) {
+      annualSeries = [...resumoAnualRaw].sort((a, b) => Number(a.ano) - Number(b.ano));
+    } else {
+      const fNoYear = { ...f, ano: 'Todos' };
+      const allYearsRows = getFederalOrcamentoRows(fNoYear).filter((r) => r.nivel !== 'subfuncao');
+      const years = [...new Set(allYearsRows.map((r) => r.ano).filter(Boolean))].sort((a, b) => Number(a) - Number(b));
+      annualSeries = years.map((yr) => {
+        const yRows = allYearsRows.filter((r) => r.ano === yr);
+        return {
+          ano: yr,
+          ploa: sumNullable(yRows, 'ploa'),
+          dotacao_inicial: sumNullable(yRows, 'dotacao_inicial') || 0,
+          dotacao_atualizada: sumNullable(yRows, 'dotacao_atualizada') || 0,
+          empenhado: sumNullable(yRows, 'empenhado') || 0,
+          liquidado: sumNullable(yRows, 'liquidado') || 0,
+          pago: sumNullable(yRows, 'pago') || 0,
+        };
+      });
+    }
+
+    const evolDatasets = [
+      { label: 'Dotação Inicial', data: annualSeries.map((a) => a.dotacao_inicial ?? 0), borderColor: '#94a3b8', tension: 0.25 },
+      { label: 'Dotação Atualizada', data: annualSeries.map((a) => a.dotacao_atualizada ?? 0), borderColor: '#64748b', tension: 0.25 },
+      { label: 'Empenhado', data: annualSeries.map((a) => a.empenhado ?? 0), borderColor: '#0b4f6c', tension: 0.25 },
+      { label: 'Liquidado', data: annualSeries.map((a) => a.liquidado ?? 0), borderColor: '#1b8a5a', tension: 0.25 },
+      { label: 'Pago', data: annualSeries.map((a) => a.pago ?? 0), borderColor: '#c77d00', tension: 0.25 },
+    ];
+    if (annualSeries.some((a) => numOrNull(a.ploa) !== null)) {
+      evolDatasets.unshift({
+        label: 'PLOA',
+        data: annualSeries.map((a) => a.ploa ?? null),
+        borderColor: '#6366f1',
+        borderDash: [5, 4],
+        tension: 0.25,
+      });
+    }
+
+    renderChart('chartEvolucaoAnual', {
+      type: 'line',
+      data: {
+        labels: annualSeries.map((a) => String(a.ano)),
+        datasets: evolDatasets,
+      },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } },
+    });
+
+    // Top Órgãos Federais
+    const orgaoTotals = {};
+    rows.forEach((r) => {
+      const lbl = getOrgaoLabel(r);
+      orgaoTotals[lbl] = (orgaoTotals[lbl] || 0) + (Number(r.empenhado) || 0);
+    });
+    const topOrgaos = Object.entries(orgaoTotals).sort((a, b) => b[1] - a[1]).slice(0, 10);
+
+    renderChart('chartTopOrgaos', {
+      type: 'bar',
+      data: {
+        labels: topOrgaos.map((x) => x[0].slice(0, 36)),
+        datasets: [{ label: 'Empenhado (R$)', data: topOrgaos.map((x) => x[1]), backgroundColor: '#0b4f6c' }],
+      },
+      options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } },
+    });
   }
 
-  function renderDetailedRows(tbodyId, rows, colCount, geoBuilder = null) {
-    const tbody = el(tbodyId);
+  function renderDetalhamento(f) {
+    const rows = getFederalOrcamentoRows(f);
+    const tbody = el('tbodyDetalhamento');
     if (!tbody) return;
     if (!rows.length) {
-      tbody.innerHTML = `<tr><td colspan="${colCount}">Nenhum registro encontrado para os filtros selecionados.</td></tr>`;
+      tbody.innerHTML = '<tr><td colspan="22">Nenhum registro federal encontrado para os filtros selecionados.</td></tr>';
       return;
     }
+
     tbody.innerHTML = rows
-      .slice(0, 150)
-      .map((r) => {
-        const geoCell = geoBuilder ? `<td>${geoBuilder(r)}</td>` : '';
-        return `
+      .slice(0, 200)
+      .map((r) => `
         <tr>
           <td><code>${esc(na(r.ano))}</code></td>
-          ${geoCell}
           <td><span class="pill">${esc(na(r.tematica))}</span></td>
           <td class="code-col"><code>${esc(na(r.codigo_orgao))}</code></td>
           <td>${esc(na(r.descricao_orgao || r.orgao))}</td>
           <td class="code-col"><code>${esc(na(r.codigo_uo))}</code></td>
-          <td>${esc(na(r.descricao_uo))}</td>
+          <td>${esc(na(r.descricao_uo || r.unidade_orcamentaria))}</td>
           <td class="code-col"><code>${esc(na(r.codigo_acao))}</code></td>
-          <td>${esc(na(r.descricao_acao))}</td>
+          <td>${esc(na(r.descricao_acao || r.acao))}</td>
           <td class="code-col"><code>${esc(na(r.codigo_funcao))}</code></td>
           <td>${esc(na(r.descricao_funcao))}</td>
           <td class="code-col"><code>${esc(na(r.codigo_subfuncao))}</code></td>
@@ -230,164 +293,23 @@
           <td>${esc(na(r.descricao_rp))}</td>
           <td class="code-col"><code>${esc(na(r.codigo_gnd))}</code></td>
           <td>${esc(na(r.descricao_gnd))}</td>
-          <td class="num">${fmtBRL(r.dotacao_atualizada)}</td>
-          <td class="num">${fmtBRL(r.empenhado)}</td>
-          <td class="num">${fmtBRL(r.liquidado)}</td>
+          <td class="num">${fmtBRLOrNA(r.ploa)}</td>
+          <td class="num">${fmtBRLOrNA(r.dotacao_atualizada)}</td>
+          <td class="num">${fmtBRLOrNA(r.empenhado)}</td>
+          <td class="num">${fmtBRLOrNA(r.liquidado)}</td>
           <td class="num">${fmtBRLOrNA(r.pago)}</td>
-          <td class="num">${fmtPct(r.liquidado, r.empenhado)}</td>
           <td><small class="hint">${esc(na(r.fonte))}</small></td>
-        </tr>`;
-      })
+        </tr>`)
       .join('');
-  }
-
-  function renderSphereCharts(rows, evolId, funcId) {
-    const baseRows = rows.filter((r) => r.nivel !== 'subfuncao');
-    const anos = [...new Set(baseRows.map((r) => r.ano).filter(Boolean))].sort();
-    const sumAno = (yr, key) => baseRows.filter((r) => r.ano === yr).reduce((s, r) => s + (r[key] || 0), 0);
-
-    renderChart(evolId, {
-      type: 'line',
-      data: {
-        labels: anos,
-        datasets: [
-          { label: 'Dotação Atualizada', data: anos.map((y) => sumAno(y, 'dotacao_atualizada')), borderColor: '#64748b', tension: 0.25 },
-          { label: 'Empenhado', data: anos.map((y) => sumAno(y, 'empenhado')), borderColor: '#0b4f6c', tension: 0.25 },
-          { label: 'Liquidado', data: anos.map((y) => sumAno(y, 'liquidado')), borderColor: '#1b8a5a', tension: 0.25 },
-        ],
-      },
-      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } },
-    });
-
-    const funcMap = {};
-    baseRows.forEach((r) => {
-      const cod = na(r.codigo_funcao);
-      const desc = na(r.descricao_funcao);
-      const lbl = cod !== 'NA' ? `${cod} - ${desc}` : na(r.acao);
-      funcMap[lbl] = (funcMap[lbl] || 0) + (r.empenhado || 0);
-    });
-    const topFuncs = Object.entries(funcMap).sort((a, b) => b[1] - a[1]).slice(0, 8);
-
-    renderChart(funcId, {
-      type: 'bar',
-      data: {
-        labels: topFuncs.map((x) => x[0].slice(0, 34)),
-        datasets: [{ label: 'Empenhado (R$)', data: topFuncs.map((x) => x[1]), backgroundColor: '#0b4f6c' }],
-      },
-      options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } },
-    });
-  }
-
-  function populateSphereSelectors() {
-    const orc = state.data?.orcamento || [];
-
-    // Estados & DF
-    const ufs = new Set();
-    orc.filter((r) => r.esfera === 'Estadual' && r.uf).forEach((r) => ufs.add(r.uf));
-    const selEst = el('selectEstadoEnte');
-    const prevEst = selEst.value;
-    selEst.innerHTML = '';
-    const sortedUfs = [...ufs].sort();
-    if (!sortedUfs.length) {
-      selEst.innerHTML = '<option value="">Nenhum Estado disponível</option>';
-    } else {
-      sortedUfs.forEach((uf) => {
-        const opt = document.createElement('option');
-        opt.value = uf;
-        opt.textContent = `${uf} — ${UF_NAMES[uf] || uf}`;
-        selEst.appendChild(opt);
-      });
-      if (prevEst && sortedUfs.includes(prevEst)) selEst.value = prevEst;
-    }
-
-    // Municípios
-    const munsMap = new Map();
-    orc.filter((r) => r.esfera === 'Municipal' && r.municipio).forEach((r) => {
-      const key = `${r.municipio}|${r.uf || ''}`;
-      if (!munsMap.has(key)) {
-        munsMap.set(key, { municipio: r.municipio, uf: r.uf || 'NA', codigo_orgao: r.codigo_orgao });
-      }
-    });
-    const selMun = el('selectMunicipioEnte');
-    const prevMun = selMun.value;
-    selMun.innerHTML = '';
-    const sortedMuns = [...munsMap.entries()].sort((a, b) => a[1].municipio.localeCompare(b[1].municipio));
-    if (!sortedMuns.length) {
-      selMun.innerHTML = '<option value="">Nenhum Município disponível</option>';
-    } else {
-      sortedMuns.forEach(([key, info]) => {
-        const opt = document.createElement('option');
-        opt.value = key;
-        opt.textContent = `${info.municipio} (${info.uf})`;
-        selMun.appendChild(opt);
-      });
-      if (prevMun && munsMap.has(prevMun)) selMun.value = prevMun;
-    }
-  }
-
-  function getUniaoRows(f) {
-    return (state.data?.orcamento || []).filter((r) => r.esfera === 'Federal' && matchesFilters(r, f));
-  }
-
-  function getEstadoRows(f) {
-    const selectedUF = el('selectEstadoEnte').value;
-    return (state.data?.orcamento || []).filter(
-      (r) => r.esfera === 'Estadual' && (!selectedUF || r.uf === selectedUF) && matchesFilters(r, f)
-    );
-  }
-
-  function getMunicipioRows(f) {
-    const val = el('selectMunicipioEnte').value;
-    const [mun, uf] = val ? val.split('|') : ['', ''];
-    return (state.data?.orcamento || []).filter(
-      (r) => r.esfera === 'Municipal' && (!mun || (r.municipio === mun && (!uf || r.uf === uf))) && matchesFilters(r, f)
-    );
-  }
-
-  function renderUniao(f) {
-    const rows = getUniaoRows(f);
-    renderSourceLinks('uniaoSourceLinks', 1, 'União', f.ano);
-    renderAnexo01('anexoUniao', rows, 'Federal', 'BR', 'Nacional', f.ano);
-    renderSphereCharts(rows, 'chartUniaoEvolucao', 'chartUniaoFuncoes');
-    renderDetailedRows('tbodyUniao', rows, 22);
-  }
-
-  function renderEstados(f) {
-    const selectedUF = el('selectEstadoEnte').value;
-    const rows = getEstadoRows(f);
-    const idEnte = UF_IBGE[selectedUF] || (rows[0]?.codigo_orgao && /^\d+$/.test(rows[0].codigo_orgao) ? rows[0].codigo_orgao : 'NA');
-    const label = selectedUF ? `${selectedUF} (${UF_NAMES[selectedUF] || selectedUF})` : 'Ente Estadual';
-
-    el('estadoAnexoTitle').textContent = `Balanço Financeiro (RREO Anexo 01 — ${label})`;
-    renderSourceLinks('estadoSourceLinks', idEnte, label, f.ano);
-    renderAnexo01('anexoEstado', rows, 'Estadual', selectedUF, null, f.ano);
-    renderSphereCharts(rows, 'chartEstadoEvolucao', 'chartEstadoFuncoes');
-    renderDetailedRows('tbodyEstado', rows, 23, (r) => `<span class="pill">${esc(na(r.uf))}</span>`);
-  }
-
-  function renderMunicipios(f) {
-    const val = el('selectMunicipioEnte').value;
-    const [mun, uf] = val ? val.split('|') : ['', ''];
-    const rows = getMunicipioRows(f);
-    const rawCode = rows[0]?.codigo_orgao;
-    const idEnte = (rawCode && /^\d{7}$/.test(String(rawCode))) ? rawCode : (MUN_IBGE[mun] || 'NA');
-    const label = mun ? `${mun} (${uf})` : 'Ente Municipal';
-
-    el('municipioAnexoTitle').textContent = `Balanço Financeiro (RREO Anexo 01 — ${label})`;
-    renderSourceLinks('municipioSourceLinks', idEnte, label, f.ano);
-    renderAnexo01('anexoMunicipio', rows, 'Municipal', uf, mun, f.ano);
-    renderSphereCharts(rows, 'chartMunicipioEvolucao', 'chartMunicipioFuncoes');
-    renderDetailedRows('tbodyMunicipio', rows, 23, (r) => `${esc(na(r.municipio))} <small class="hint">(${esc(na(r.uf))})</small>`);
   }
 
   function renderFuncoesConsolidado(f) {
     const isSub = state.funcMode === 'subfuncao';
     el('funcoesTableTitle').textContent = isSub
-      ? 'Tabela Consolidada — Por Subfunção (Sem Soma com Funções)'
-      : 'Tabela Consolidada — Por Função (28 Funções MOG)';
-    el('funcoesColLabel').textContent = isSub ? 'Subfunção' : 'Função (MOG)';
+      ? 'Tabela Consolidada — Por Subfunção (SIOP)'
+      : 'Tabela Consolidada — Por Função (SIOP)';
+    el('funcoesColLabel').textContent = isSub ? 'Subfunção (SIOP)' : 'Função (SIOP)';
 
-    // Never sum Function and Subfunction together
     const sourcePool = isSub && Array.isArray(state.data?.subfuncoes)
       ? state.data.subfuncoes
       : (state.data?.orcamento || []).filter((r) => (isSub ? true : r.nivel !== 'subfuncao'));
@@ -404,65 +326,71 @@
           codigo: cod,
           descricao: desc,
           registros: 0,
+          ploa: 0,
+          hasPloa: false,
           dotacao_inicial: 0,
           dotacao_atualizada: 0,
           empenhado: 0,
           liquidado: 0,
-          inscrito_rp: 0,
           pago: 0,
           hasPago: false,
         });
       }
       const g = grouped.get(key);
       g.registros += 1;
+      const vPloa = numOrNull(r.ploa);
+      if (vPloa !== null) {
+        g.ploa += vPloa;
+        g.hasPloa = true;
+      }
       g.dotacao_inicial += Number(r.dotacao_inicial) || 0;
       g.dotacao_atualizada += Number(r.dotacao_atualizada) || 0;
       g.empenhado += Number(r.empenhado) || 0;
       g.liquidado += Number(r.liquidado) || 0;
-      g.inscrito_rp += r.inscrito_rp != null
-        ? Number(r.inscrito_rp) || 0
-        : Math.max(0, (Number(r.empenhado) || 0) - (Number(r.liquidado) || 0));
-      if (r.pago !== null && r.pago !== undefined && r.pago !== 'NA' && !Number.isNaN(Number(r.pago))) {
-        g.pago += Number(r.pago);
+      const vPago = numOrNull(r.pago);
+      if (vPago !== null) {
+        g.pago += vPago;
         g.hasPago = true;
       }
     });
 
     const summaryRows = [...grouped.values()].sort((a, b) => b.empenhado - a.empenhado);
     state.lastConsolidatedRows = summaryRows.map((g) => ({
-      nivel: isSub ? 'Subfunção' : 'Função MOG',
+      nivel: isSub ? 'Subfunção (SIOP)' : 'Função (SIOP)',
       codigo: g.codigo,
       descricao: g.descricao,
       registros: g.registros,
+      ploa: g.hasPloa ? g.ploa : 'NA',
       dotacao_inicial: g.dotacao_inicial,
       dotacao_atualizada: g.dotacao_atualizada,
       empenhado: g.empenhado,
       liquidado: g.liquidado,
-      inscrito_rp: g.inscrito_rp,
       pago: g.hasPago ? g.pago : 'NA',
     }));
 
+    const anyPloa = summaryRows.some((g) => g.hasPloa);
+    const totPloa = anyPloa ? summaryRows.reduce((s, g) => s + (g.hasPloa ? g.ploa : 0), 0) : null;
     const totDotIni = summaryRows.reduce((s, g) => s + g.dotacao_inicial, 0);
     const totDotAtu = summaryRows.reduce((s, g) => s + g.dotacao_atualizada, 0);
     const totEmp = summaryRows.reduce((s, g) => s + g.empenhado, 0);
     const totLiq = summaryRows.reduce((s, g) => s + g.liquidado, 0);
-    const totRP = summaryRows.reduce((s, g) => s + g.inscrito_rp, 0);
     const anyPago = summaryRows.some((g) => g.hasPago);
     const totPago = anyPago ? summaryRows.reduce((s, g) => s + (g.hasPago ? g.pago : 0), 0) : null;
 
     el('kpiFuncoes').innerHTML = `
-      <div class="kpi-card"><div class="kpi-label">Dotação Inicial</div><div class="kpi-value">${fmtBRL(totDotIni)}</div><div class="kpi-sub">${summaryRows.length} ${isSub ? 'subfunções' : 'funções'}</div></div>
-      <div class="kpi-card"><div class="kpi-label">Dotação Atualizada</div><div class="kpi-value">${fmtBRL(totDotAtu)}</div><div class="kpi-sub">Recorte exclusivo (${isSub ? 'Subfunção' : 'Função'})</div></div>
-      <div class="kpi-card"><div class="kpi-label">Empenhado</div><div class="kpi-value">${fmtBRL(totEmp)}</div><div class="kpi-sub">${fmtPct(totEmp, totDotAtu)} da dotação</div></div>
-      <div class="kpi-card"><div class="kpi-label">Liquidado</div><div class="kpi-value">${fmtBRL(totLiq)}</div><div class="kpi-sub">${fmtPct(totLiq, totEmp)} do empenhado</div></div>
-      <div class="kpi-card"><div class="kpi-label">Inscrito em RP</div><div class="kpi-value">${fmtBRL(totRP)}</div><div class="kpi-sub">Pago: ${fmtBRLOrNA(totPago)}</div></div>
+      <div class="kpi-card kpi-receita"><div class="kpi-label">PLOA</div><div class="kpi-value">${fmtBRLOrNA(totPloa)}</div><div class="kpi-sub">${summaryRows.length} ${isSub ? 'subfunções' : 'funções'}</div></div>
+      <div class="kpi-card kpi-receita"><div class="kpi-label">Dotação Inicial</div><div class="kpi-value">${fmtBRL(totDotIni)}</div><div class="kpi-sub">LOA aprovada</div></div>
+      <div class="kpi-card kpi-despesa"><div class="kpi-label">Dotação Atualizada</div><div class="kpi-value">${fmtBRL(totDotAtu)}</div><div class="kpi-sub">Recorte exclusivo (${isSub ? 'Subfunção' : 'Função'})</div></div>
+      <div class="kpi-card kpi-despesa"><div class="kpi-label">Empenhado</div><div class="kpi-value">${fmtBRL(totEmp)}</div><div class="kpi-sub">${fmtPct(totEmp, totDotAtu)} da dotação</div></div>
+      <div class="kpi-card kpi-despesa"><div class="kpi-label">Liquidado</div><div class="kpi-value">${fmtBRL(totLiq)}</div><div class="kpi-sub">${fmtPct(totLiq, totEmp)} do empenhado</div></div>
+      <div class="kpi-card kpi-rp"><div class="kpi-label">Pago</div><div class="kpi-value">${fmtBRLOrNA(totPago)}</div><div class="kpi-sub">${totPago !== null ? fmtPct(totPago, totLiq) + ' do liquidado' : 'Não informado na origem'}</div></div>
     `;
 
     const top12 = summaryRows.slice(0, 12);
     renderChart('chartFuncoesConsolidado', {
       type: 'bar',
       data: {
-        labels: top12.map((g) => `${g.codigo} - ${g.descricao}`.slice(0, 32)),
+        labels: top12.map((g) => `${g.codigo} - ${g.descricao}`.slice(0, 34)),
         datasets: [
           { label: 'Dotação Atualizada', data: top12.map((g) => g.dotacao_atualizada), backgroundColor: '#94a3b8' },
           { label: 'Empenhado', data: top12.map((g) => g.empenhado), backgroundColor: '#0b4f6c' },
@@ -474,37 +402,35 @@
 
     const tbody = el('tbodyFuncoes');
     if (!summaryRows.length) {
-      tbody.innerHTML = '<tr><td colspan="10">Nenhum registro encontrado para os filtros selecionados.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="10">Nenhum registro federal encontrado para os filtros selecionados.</td></tr>';
       return;
     }
     tbody.innerHTML = summaryRows
-      .map(
-        (g) => `
+      .map((g) => `
       <tr>
         <td class="code-col"><code>${esc(g.codigo)}</code></td>
         <td><strong>${esc(g.descricao)}</strong></td>
         <td class="num">${g.registros}</td>
+        <td class="num">${g.hasPloa ? fmtBRL(g.ploa) : 'NA'}</td>
         <td class="num">${fmtBRL(g.dotacao_inicial)}</td>
         <td class="num">${fmtBRL(g.dotacao_atualizada)}</td>
         <td class="num">${fmtBRL(g.empenhado)}</td>
         <td class="num">${fmtBRL(g.liquidado)}</td>
-        <td class="num">${fmtBRL(g.inscrito_rp)}</td>
         <td class="num">${g.hasPago ? fmtBRL(g.pago) : 'NA'}</td>
         <td class="num">${fmtPct(g.liquidado, g.empenhado)}</td>
-      </tr>`
-      )
+      </tr>`)
       .join('');
   }
 
   function renderContratacoes(f) {
-    const rows = (state.data.contratacoes || []).filter((r) => matchesFilters(r, f, true));
-    const totVal = rows.reduce((s, r) => s + (r.valor_contratado || 0), 0);
-    const convVal = rows.filter((r) => r.instrumento === 'Convênios').reduce((s, r) => s + (r.valor_contratado || 0), 0);
-    const diarVal = rows.filter((r) => r.instrumento === 'Diárias').reduce((s, r) => s + (r.valor_contratado || 0), 0);
-    const consVal = rows.filter((r) => r.instrumento === 'Consultorias').reduce((s, r) => s + (r.valor_contratado || 0), 0);
+    const rows = (state.data?.contratacoes || []).filter((r) => matchesFilters(r, f, true));
+    const totVal = rows.reduce((s, r) => s + (Number(r.valor_contratado ?? r.valor) || 0), 0);
+    const convVal = rows.filter((r) => r.instrumento === 'Convênios').reduce((s, r) => s + (Number(r.valor_contratado ?? r.valor) || 0), 0);
+    const diarVal = rows.filter((r) => r.instrumento === 'Diárias').reduce((s, r) => s + (Number(r.valor_contratado ?? r.valor) || 0), 0);
+    const consVal = rows.filter((r) => r.instrumento === 'Consultorias').reduce((s, r) => s + (Number(r.valor_contratado ?? r.valor) || 0), 0);
 
     el('kpiContratacoes').innerHTML = `
-      <div class="kpi-card"><div class="kpi-label">Total Instrumentos</div><div class="kpi-value">${fmtBRL(totVal)}</div><div class="kpi-sub">${rows.length} registros no recorte</div></div>
+      <div class="kpi-card"><div class="kpi-label">Total Instrumentos Federais</div><div class="kpi-value">${fmtBRL(totVal)}</div><div class="kpi-sub">${rows.length} registros no recorte</div></div>
       <div class="kpi-card"><div class="kpi-label">Convênios &amp; Repasses</div><div class="kpi-value">${fmtBRL(convVal)}</div><div class="kpi-sub">Transferências voluntárias</div></div>
       <div class="kpi-card"><div class="kpi-label">Consultorias Técnicas</div><div class="kpi-value">${fmtBRL(consVal)}</div><div class="kpi-sub">Serviços especializados</div></div>
       <div class="kpi-card"><div class="kpi-label">Diárias &amp; Passagens</div><div class="kpi-value">${fmtBRL(diarVal)}</div><div class="kpi-sub">Gastos com deslocamentos</div></div>
@@ -513,7 +439,7 @@
     const instMap = {};
     rows.forEach((r) => {
       const k = r.instrumento || r.modalidade || 'Outros';
-      instMap[k] = (instMap[k] || 0) + (r.valor_contratado || 0);
+      instMap[k] = (instMap[k] || 0) + (Number(r.valor_contratado ?? r.valor) || 0);
     });
     renderChart('chartModalidades', {
       type: 'doughnut',
@@ -526,8 +452,8 @@
 
     const favMap = {};
     rows.forEach((r) => {
-      const name = r.favorecido_nome || 'Não informado';
-      favMap[name] = (favMap[name] || 0) + (r.valor_contratado || 0);
+      const name = r.favorecido_nome || r.favorecido || 'Não informado';
+      favMap[name] = (favMap[name] || 0) + (Number(r.valor_contratado ?? r.valor) || 0);
     });
     const topFav = Object.entries(favMap).sort((a, b) => b[1] - a[1]).slice(0, 7);
     renderChart('chartFavorecidos', {
@@ -541,43 +467,73 @@
 
     const tbody = el('tbodyContratacoes');
     if (!rows.length) {
-      tbody.innerHTML = '<tr><td colspan="8">Nenhum contrato, convênio, diária ou consultoria encontrado para os filtros.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="7">Nenhuma contratação, convênio, diária ou consultoria federal encontrada para os filtros.</td></tr>';
       return;
     }
     tbody.innerHTML = rows
-      .slice(0, 120)
-      .map(
-        (r) => `
+      .slice(0, 150)
+      .map((r) => `
       <tr>
-        <td><code>${esc(na(r.ano))}</code><br><small class="hint">${esc(na(r.data_publicacao))}</small></td>
-        <td><span class="pill">${esc(na(r.esfera))}</span> ${esc(na(r.uf))}<br><small class="hint">${esc(na(r.municipio))}</small></td>
-        <td><strong>${esc(na(r.instrumento || 'Contratos & Licitações'))}</strong><br><small class="hint">${esc(na(r.tematica))} · ${esc(na(r.modalidade))}</small></td>
-        <td>${esc(na(r.orgao))}</td>
-        <td><strong>${esc(na(r.favorecido_nome))}</strong><br><small class="hint">${esc(na(r.favorecido_cnpj))}</small></td>
-        <td>${esc(na(r.objeto))}</td>
-        <td class="num">${fmtBRL(r.valor_contratado)}</td>
+        <td class="code-col"><code>${esc(na(r.codigo_orgao))}</code></td>
+        <td>${esc(na(r.descricao_orgao || r.orgao))}</td>
+        <td><strong>${esc(na(r.instrumento || 'Contratos & Licitações'))}</strong><br><small class="hint">${esc(na(r.modalidade))}</small></td>
+        <td><span class="pill">${esc(na(r.tematica))}</span></td>
+        <td><strong>${esc(na(r.favorecido_nome || r.favorecido))}</strong><br><small class="hint">${esc(na(r.favorecido_cnpj))}</small></td>
+        <td class="num">${fmtBRLOrNA(r.valor_contratado ?? r.valor)}</td>
         <td>${r.link_oficial ? `<a href="${esc(r.link_oficial)}" target="_blank" rel="noopener">${esc(na(r.fonte))} ↗</a>` : esc(na(r.fonte))}</td>
-      </tr>`
-      )
+      </tr>`)
       .join('');
   }
 
+  function parseEmendaSiop(r) {
+    let codRp = na(r.codigo_rp);
+    if (codRp === 'NA') {
+      const m = String(r.tipo || r.codigo || '').match(/RP\s*([678]|\d+)/i);
+      if (m) codRp = `RP${m[1]}`;
+    }
+    const descRp = na(r.descricao_rp || r.tipo);
+
+    let codFunc = na(r.codigo_funcao);
+    let descFunc = na(r.descricao_funcao);
+    if (codFunc === 'NA' && r.funcao && String(r.funcao).includes('-')) {
+      const parts = String(r.funcao).split('-');
+      codFunc = na(parts[0]);
+      if (descFunc === 'NA') descFunc = na(parts.slice(1).join('-'));
+    } else if (descFunc === 'NA') {
+      descFunc = na(r.funcao);
+    }
+
+    return {
+      ano: na(r.ano),
+      codigo_rp: codRp,
+      descricao_rp: descRp,
+      codigo_funcao: codFunc,
+      descricao_funcao: descFunc,
+      uf: na(r.uf_destino || r.uf),
+      empenhado: r.empenhado,
+      liquidado: r.liquidado,
+      pago: r.pago,
+    };
+  }
+
   function renderEmendas(f) {
-    const rows = (state.data.emendas || []).filter((r) => matchesFilters(r, f));
-    const emp = rows.reduce((s, r) => s + (r.empenhado || 0), 0);
-    const liq = rows.reduce((s, r) => s + (r.liquidado || 0), 0);
-    const pag = rows.reduce((s, r) => s + (r.pago || 0), 0);
+    const rows = (state.data?.emendas || []).filter((r) => matchesFilters(r, f));
+    const parsed = rows.map(parseEmendaSiop);
+    const emp = rows.reduce((s, r) => s + (Number(r.empenhado) || 0), 0);
+    const liq = rows.reduce((s, r) => s + (Number(r.liquidado) || 0), 0);
+    const pag = rows.reduce((s, r) => s + (Number(r.pago) || 0), 0);
 
     el('kpiEmendas').innerHTML = `
-      <div class="kpi-card"><div class="kpi-label">Emendas Monitoradas</div><div class="kpi-value">${rows.length}</div><div class="kpi-sub">Série 2020–2026</div></div>
+      <div class="kpi-card"><div class="kpi-label">Emendas Federais</div><div class="kpi-value">${rows.length}</div><div class="kpi-sub">Série 2020–2026</div></div>
       <div class="kpi-card"><div class="kpi-label">Total Empenhado</div><div class="kpi-value">${fmtBRL(emp)}</div><div class="kpi-sub">Recurso reservado</div></div>
       <div class="kpi-card"><div class="kpi-label">Total Liquidado</div><div class="kpi-value">${fmtBRL(liq)}</div><div class="kpi-sub">${fmtPct(liq, emp)} do empenhado</div></div>
       <div class="kpi-card"><div class="kpi-label">Total Pago</div><div class="kpi-value">${fmtBRL(pag)}</div><div class="kpi-sub">${fmtPct(pag, emp)} efetivado</div></div>
     `;
 
     const tipoMap = {};
-    rows.forEach((r) => {
-      tipoMap[r.tipo] = (tipoMap[r.tipo] || 0) + (r.empenhado || 0);
+    parsed.forEach((p, i) => {
+      const label = p.codigo_rp !== 'NA' ? `${p.codigo_rp} — ${p.descricao_rp}` : p.descricao_rp;
+      tipoMap[label] = (tipoMap[label] || 0) + (Number(rows[i].empenhado) || 0);
     });
     renderChart('chartEmendasTipo', {
       type: 'pie',
@@ -589,10 +545,10 @@
     });
 
     const ufMap = {};
-    rows.forEach((r) => {
-      if (!ufMap[r.uf]) ufMap[r.uf] = { emp: 0, pag: 0 };
-      ufMap[r.uf].emp += r.empenhado || 0;
-      ufMap[r.uf].pag += r.pago || 0;
+    parsed.forEach((p, i) => {
+      if (!ufMap[p.uf]) ufMap[p.uf] = { emp: 0, pag: 0 };
+      ufMap[p.uf].emp += Number(rows[i].empenhado) || 0;
+      ufMap[p.uf].pag += Number(rows[i].pago) || 0;
     });
     const topUFs = Object.entries(ufMap).sort((a, b) => b[1].emp - a[1].emp).slice(0, 10);
     renderChart('chartEmendasUF', {
@@ -608,62 +564,104 @@
     });
 
     const tbody = el('tbodyEmendas');
-    if (!rows.length) {
-      tbody.innerHTML = '<tr><td colspan="8">Nenhuma emenda encontrada para os filtros selecionados.</td></tr>';
+    if (!parsed.length) {
+      tbody.innerHTML = '<tr><td colspan="9">Nenhuma emenda parlamentar federal encontrada para os filtros selecionados.</td></tr>';
       return;
     }
-    tbody.innerHTML = rows
-      .map(
-        (r) => `
+    tbody.innerHTML = parsed
+      .map((p) => `
       <tr>
-        <td><code>${esc(na(r.ano))}</code><br><small class="hint">${esc(na(r.codigo))}</small></td>
-        <td>${esc(na(r.tipo))}</td>
-        <td><span class="pill">${esc(na(r.tematica))}</span></td>
-        <td>${esc(na(r.uf))} — ${esc(na(r.municipio))}</td>
-        <td>${esc(na(r.funcao))}<br><small class="hint">${esc(na(r.subfuncao))}</small></td>
-        <td class="num">${fmtBRL(r.empenhado)}</td>
-        <td class="num">${fmtBRL(r.liquidado)}</td>
-        <td class="num">${fmtBRLOrNA(r.pago)}</td>
-      </tr>`
-      )
+        <td><code>${esc(p.ano)}</code></td>
+        <td class="code-col"><code>${esc(p.codigo_rp)}</code></td>
+        <td>${esc(p.descricao_rp)}</td>
+        <td class="code-col"><code>${esc(p.codigo_funcao)}</code></td>
+        <td>${esc(p.descricao_funcao)}</td>
+        <td><span class="pill">${esc(p.uf)}</span></td>
+        <td class="num">${fmtBRLOrNA(p.empenhado)}</td>
+        <td class="num">${fmtBRLOrNA(p.liquidado)}</td>
+        <td class="num">${fmtBRLOrNA(p.pago)}</td>
+      </tr>`)
       .join('');
   }
 
   function renderAuditoriaFontes() {
     const audit = state.data?.metadata?.auditoria_fontes;
-    const tbody = el('tbodyAuditoriaSiconfi');
+    const tbody = el('tbodyComparativoSiopSiconfi');
     const siopBadge = el('siopComparisonBadge');
+    const comparativoList = Array.isArray(state.data?.comparativo_siop_siconfi)
+      ? state.data.comparativo_siop_siconfi
+      : [];
 
+    const siopExt = audit?.comparacao_externa_siop;
     if (siopBadge) {
-      const siop = audit?.comparacao_externa_siop;
-      if (siop && siop.status === 'ok') {
-        siopBadge.innerHTML = `<span class="status-badge status-ok">SIOP ${esc(siop.exercicio_comparado)}: SICONFI ${fmtBRL(siop.siconfi_empenhado)} × SIOP ${fmtBRL(siop.siop_empenhado)} (${siop.diferenca_pct ?? 0}%)</span>`;
+      if (siopExt && siopExt.status === 'ok') {
+        siopBadge.innerHTML = `<span class="status-badge status-ok">SIOP ${esc(siopExt.exercicio_comparado)}: SIOP ${fmtBRL(siopExt.siop_empenhado)} × SICONFI ${fmtBRL(siopExt.siconfi_empenhado)} (${siopExt.diferenca_pct ?? 0}%)</span>`;
+      } else if (comparativoList.length) {
+        siopBadge.innerHTML = `<span class="status-badge status-ok">${comparativoList.length} exercícios comparados (SIOP × SICONFI União)</span>`;
       } else {
-        siopBadge.innerHTML = `<span class="status-badge status-na">SIOP SPARQL: ${esc(siop?.status || 'aguardando execução diária')}</span>`;
+        siopBadge.innerHTML = `<span class="status-badge status-na">SIOP SPARQL: ${esc(siopExt?.status || 'aguardando execução diária')}</span>`;
       }
     }
 
-    const checks = audit?.consistencia_interna_siconfi || [];
-    if (!checks.length) {
+    const rowsToRender = [];
+    if (comparativoList.length) {
+      comparativoList.forEach((c) => {
+        rowsToRender.push({
+          chave: `${na(c.ano || c.exercicio)} · ${na(c.indicador || 'Empenhado Total União')}`,
+          fonte: na(c.fonte || 'SIOP SPARQL × SICONFI União'),
+          siop: c.valor_siop ?? c.siop_empenhado,
+          siconfi: c.valor_siconfi ?? c.siconfi_empenhado,
+          diff: c.diferenca_pct,
+          status: na(c.status || 'conferido'),
+        });
+      });
+    } else if (siopExt && (siopExt.siop_empenhado != null || siopExt.siconfi_empenhado != null)) {
+      rowsToRender.push({
+        chave: `${na(siopExt.exercicio_comparado)} · Empenhado Total União`,
+        fonte: na(siopExt.fonte_externa || 'SIOP SPARQL × SICONFI União'),
+        siop: siopExt.siop_empenhado,
+        siconfi: siopExt.siconfi_empenhado,
+        diff: siopExt.diferenca_pct,
+        status: na(siopExt.status),
+      });
+    }
+
+    // Also include Federal internal SICONFI consistency checks if present
+    const federalInternal = (audit?.consistencia_interna_siconfi || []).filter((c) =>
+      String(c.chave || '').toLowerCase().includes('federal') || String(c.chave || '').toLowerCase().includes('uniao')
+    );
+    federalInternal.forEach((c) => {
+      rowsToRender.push({
+        chave: `${na(c.chave)} · Consistência SICONFI União`,
+        fonte: 'SICONFI RREO Anexo 02 (União)',
+        siop: null,
+        siconfi: c.total_controle_siconfi,
+        diff: c.divergencia_pct,
+        status: na(c.status),
+      });
+    });
+
+    if (!rowsToRender.length) {
       tbody.innerHTML = `
         <tr>
-          <td colspan="5">
-            Nenhum registro de auditoria interna SICONFI carregado neste snapshot. Os checks automáticos (soma das 28 funções MOG vs. Total Exceto Intra-Orçamentárias) são preenchidos pela rotina diária (<code>fetch_and_analyze.py</code>).
+          <td colspan="6">
+            Nenhum comparativo SIOP × SICONFI União carregado neste snapshot. Os cruzamentos automáticos entre o endpoint SPARQL do SIOP (MPO) e o SICONFI (União) são preenchidos pela rotina diária.
           </td>
         </tr>`;
       return;
     }
 
-    tbody.innerHTML = checks
-      .map((c) => {
-        const isOk = c.status === 'consistente';
+    tbody.innerHTML = rowsToRender
+      .map((r) => {
+        const isOk = ['ok', 'consistente', 'conferido'].includes(String(r.status).toLowerCase());
         return `
         <tr>
-          <td><code>${esc(c.chave)}</code></td>
-          <td class="num">${fmtBRL(c.soma_funcoes_empenhado)}</td>
-          <td class="num">${fmtBRL(c.total_controle_siconfi)}</td>
-          <td class="num"><code>${esc(c.divergencia_pct)}%</code></td>
-          <td><span class="status-badge ${isOk ? 'status-ok' : 'status-warn'}">${esc(c.status)}</span></td>
+          <td><code>${esc(r.chave)}</code></td>
+          <td><small class="hint">${esc(r.fonte)}</small></td>
+          <td class="num">${fmtBRLOrNA(r.siop)}</td>
+          <td class="num">${fmtBRLOrNA(r.siconfi)}</td>
+          <td class="num"><code>${r.diff !== undefined && r.diff !== null ? esc(r.diff) + '%' : 'NA'}</code></td>
+          <td><span class="status-badge ${isOk ? 'status-ok' : 'status-warn'}">${esc(r.status)}</span></td>
         </tr>`;
       })
       .join('');
@@ -672,32 +670,30 @@
   function renderCruzamentos(f) {
     renderAuditoriaFontes();
 
-    const rows = (state.data.cruzamentos || []).filter((r) => {
+    const rows = (state.data?.cruzamentos || []).filter((r) => {
       if (!matchesFilters(r, f)) return false;
       if (state.severityFilter !== 'todas' && r.severidade !== state.severityFilter) return false;
       return true;
     });
     const container = el('findingsContainer');
     if (!rows.length) {
-      container.innerHTML = '<div class="card">Nenhum achado técnico para os filtros selecionados.</div>';
+      container.innerHTML = '<div class="card">Nenhum achado técnico federal para os filtros selecionados.</div>';
       return;
     }
     container.innerHTML = rows
-      .map(
-        (a) => `
+      .map((a) => `
       <div class="finding-card sev-${esc(a.severidade)}">
         <div class="finding-meta">
-          <span>${esc(a.categoria)} · ${esc(a.esfera)} (${esc(a.uf)}) · ${esc(a.tematica || 'Geral')}</span>
-          <span>${esc(a.indicador)}</span>
+          <span>${esc(na(a.categoria))} · União (Federal) · ${esc(na(a.tematica || 'Geral'))}</span>
+          <span>${esc(na(a.indicador))}</span>
         </div>
-        <h4>${esc(a.titulo)}</h4>
-        <p>${esc(a.resumo_cidadao)}</p>
+        <h4>${esc(na(a.titulo))}</h4>
+        <p>${esc(na(a.resumo_cidadao))}</p>
         <div class="finding-footer">
-          <span>Local: ${esc(a.municipio)}</span>
+          <span>Ano: ${esc(na(a.ano))}</span>
           <span>Fontes: ${esc((a.fontes_cruzadas || []).join(' × '))}</span>
         </div>
-      </div>`
-      )
+      </div>`)
       .join('');
   }
 
@@ -724,13 +720,11 @@
     state.selectedReportDate = chosen.date;
 
     listEl.innerHTML = list
-      .map(
-        (r) => `
+      .map((r) => `
       <li class="report-item ${r.date === chosen.date ? 'active' : ''}" data-date="${esc(r.date)}">
         <div class="report-item-date">${esc(r.date)}</div>
         <div class="report-item-sub">${esc(r.highlights?.achados_total || 0)} achados · ${esc(r.top_finding || '').slice(0, 62)}...</div>
-      </li>`
-      )
+      </li>`)
       .join('');
 
     listEl.querySelectorAll('.report-item').forEach((li) => {
@@ -756,9 +750,8 @@
   function renderAll() {
     if (!state.data) return;
     const f = getFilters();
-    renderUniao(f);
-    renderEstados(f);
-    renderMunicipios(f);
+    renderVisaoGeral(f);
+    renderDetalhamento(f);
     renderFuncoesConsolidado(f);
     renderContratacoes(f);
     renderEmendas(f);
@@ -810,17 +803,11 @@
 
       const audit = state.data.metadata?.auditoria_fontes;
       if (el('auditSummaryField')) {
-        if (audit && audit.consistencia_interna_siconfi?.length) {
-          const okCount = audit.consistencia_interna_siconfi.filter((x) => x.status === 'consistente').length;
-          const totCount = audit.consistencia_interna_siconfi.length;
-          const siopSt = audit.comparacao_externa_siop?.status === 'ok' ? ' · SIOP conferido' : '';
-          el('auditSummaryField').textContent = `SICONFI ${okCount}/${totCount} consistentes${siopSt}`;
-        } else {
-          el('auditSummaryField').textContent = 'SICONFI + PNCP validados';
-        }
+        const siopSt = audit?.comparacao_externa_siop?.status === 'ok' ? 'SIOP × SICONFI conferido' : 'SIOP + SICONFI União + PNCP';
+        el('auditSummaryField').textContent = siopSt;
       }
 
-      populateSphereSelectors();
+      populateOrgaoSelectors();
       renderAll();
 
       const hash = window.location.hash;
@@ -858,20 +845,28 @@
     window.location.hash = 'relatorios';
   });
 
-  ['filterAno', 'filterTematica', 'filterInstrumento'].forEach((id) =>
-    el(id).addEventListener('change', renderAll)
-  );
-  el('filterSearch').addEventListener('input', renderAll);
+  ['filterAno', 'filterOrgao', 'filterTematica', 'filterInstrumento'].forEach((id) => {
+    el(id).addEventListener('change', () => {
+      if (id === 'filterOrgao' && el('detalhamentoOrgaoFilter')) {
+        el('detalhamentoOrgaoFilter').value = el('filterOrgao').value;
+      }
+      renderAll();
+    });
+  });
 
-  el('selectEstadoEnte').addEventListener('change', () => {
-    if (state.data) renderEstados(getFilters());
-  });
-  el('selectMunicipioEnte').addEventListener('change', () => {
-    if (state.data) renderMunicipios(getFilters());
-  });
+  if (el('detalhamentoOrgaoFilter')) {
+    el('detalhamentoOrgaoFilter').addEventListener('change', () => {
+      el('filterOrgao').value = el('detalhamentoOrgaoFilter').value;
+      renderAll();
+    });
+  }
+
+  el('filterSearch').addEventListener('input', renderAll);
 
   el('btnResetFilters').addEventListener('click', () => {
     el('filterAno').value = 'Todos';
+    el('filterOrgao').value = 'Todos';
+    if (el('detalhamentoOrgaoFilter')) el('detalhamentoOrgaoFilter').value = 'Todos';
     el('filterTematica').value = 'Todas';
     el('filterInstrumento').value = 'Todos';
     el('filterSearch').value = '';
@@ -897,12 +892,24 @@
   el('btnGlossary').addEventListener('click', () => el('glossaryModal').showModal());
   el('btnCloseGlossary').addEventListener('click', () => el('glossaryModal').close());
 
-  el('btnExportUniao').addEventListener('click', () => exportCSV('uniao_orcamento_2020_2026.csv', getUniaoRows(getFilters())));
-  el('btnExportEstado').addEventListener('click', () => exportCSV(`estado_${el('selectEstadoEnte').value || 'todos'}_2020_2026.csv`, getEstadoRows(getFilters())));
-  el('btnExportMunicipio').addEventListener('click', () => exportCSV('municipio_orcamento_2020_2026.csv', getMunicipioRows(getFilters())));
-  el('btnExportFuncoes').addEventListener('click', () => exportCSV(`consolidado_${state.funcMode}_2020_2026.csv`, state.lastConsolidatedRows));
-  el('btnExportContratacoes').addEventListener('click', () => exportCSV('instrumentos_2020_2026.csv', state.data.contratacoes));
-  el('btnExportEmendas').addEventListener('click', () => exportCSV('emendas_2020_2026.csv', state.data.emendas));
+  el('btnExportDetalhamento').addEventListener('click', () =>
+    exportCSV('siop_federal_detalhamento_2020_2026.csv', getFederalOrcamentoRows(getFilters()))
+  );
+  el('btnExportFuncoes').addEventListener('click', () =>
+    exportCSV(`siop_federal_${state.funcMode}_2020_2026.csv`, state.lastConsolidatedRows)
+  );
+  el('btnExportContratacoes').addEventListener('click', () =>
+    exportCSV(
+      'federal_contratacoes_2020_2026.csv',
+      (state.data?.contratacoes || []).filter((r) => matchesFilters(r, getFilters(), true))
+    )
+  );
+  el('btnExportEmendas').addEventListener('click', () =>
+    exportCSV(
+      'federal_emendas_2020_2026.csv',
+      (state.data?.emendas || []).filter((r) => matchesFilters(r, getFilters())).map(parseEmendaSiop)
+    )
+  );
 
   init();
 })();
