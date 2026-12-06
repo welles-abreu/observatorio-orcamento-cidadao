@@ -925,7 +925,7 @@ def generate_daily_report(
         "",
         "## 1. Introdução",
         (
-            f"Este relatório executivo apresenta a síntese diária do **Observatório do Orçamento Federal** em {TODAY}. "
+            f"Este relatório executivo apresenta a síntese diária do **Observatório Orçamentário Federal** em {TODAY}. "
             f"O documento consolida os dados abertos oficiais do Sistema Integrado de Planejamento e Orçamento (**SIOP / MPO** via endpoint SPARQL) "
             f"desde **2020 até {YEAR}**, integrando a execução federal por Função, Subfunção, Órgão, Unidade Orçamentária, Ação, "
             f"Resultado Primário (RP) e Grupo de Natureza de Despesa (GND), além de contratações federais do PNCP e emendas parlamentares."
