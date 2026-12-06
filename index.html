@@ -21,7 +21,7 @@
         </div>
         <h1>Observatório Orçamentário Cidadão</h1>
         <p class="subtitle">
-          Transparência integrada <strong>Federal, Estadual e Municipal (2020–2026)</strong> — cruzamento diário de orçamento (SICONFI), contratos, convênios, diárias, consultorias, despesas temáticas e emendas parlamentares.
+          Transparência integrada <strong>União, Estados/DF e Municípios (2020–2026)</strong> — consulta individual por ente com fontes auditáveis (SICONFI/STN), consolidado por Função/Subfunção, contratos, convênios, diárias, consultorias e emendas parlamentares.
         </p>
       </div>
       <div class="topbar-actions">
@@ -50,10 +50,10 @@
     </div>
   </section>
 
-  <section class="filters-bar">
-    <div class="container filters-grid-extended">
+  <section class="filters-bar" aria-label="Filtros globais">
+    <div class="container filters-grid-global">
       <div class="filter-group">
-        <label for="filterAno">Ano (Série 2020–2026)</label>
+        <label for="filterAno">Ano (2020–2026)</label>
         <select id="filterAno">
           <option value="Todos">Todos (2020–2026)</option>
           <option value="2026">2026</option>
@@ -63,27 +63,6 @@
           <option value="2022">2022</option>
           <option value="2021">2021</option>
           <option value="2020">2020</option>
-        </select>
-      </div>
-      <div class="filter-group">
-        <label for="filterEsfera">Esfera</label>
-        <select id="filterEsfera">
-          <option value="Todas">Todas (Fed/Est/Mun)</option>
-          <option value="Federal">Federal (União)</option>
-          <option value="Estadual">Estadual / DF</option>
-          <option value="Municipal">Municipal</option>
-        </select>
-      </div>
-      <div class="filter-group">
-        <label for="filterUF">Estado (UF)</label>
-        <select id="filterUF">
-          <option value="Todas">Todos os Estados</option>
-        </select>
-      </div>
-      <div class="filter-group">
-        <label for="filterMunicipio">Município</label>
-        <select id="filterMunicipio">
-          <option value="Todos">Todos</option>
         </select>
       </div>
       <div class="filter-group">
@@ -117,7 +96,7 @@
       </div>
       <div class="filter-group filter-search">
         <label for="filterSearch">Busca livre</label>
-        <input type="search" id="filterSearch" placeholder="Órgão, CNPJ, ação, objeto..." />
+        <input type="search" id="filterSearch" placeholder="Órgão, CNPJ, ação, função, objeto..." />
       </div>
       <div class="filter-actions">
         <button class="btn btn-ghost" id="btnResetFilters" type="button">Limpar</button>
@@ -127,86 +106,326 @@
 
   <nav class="tabs-nav" aria-label="Seções do painel">
     <div class="container tabs-inner">
-      <button class="tab-btn active" data-tab="orcamento" type="button">1. Orçamento (2020–2026)</button>
-      <button class="tab-btn" data-tab="contratacoes" type="button">2. Contratos, Convênios, Diárias &amp; Consultorias</button>
-      <button class="tab-btn" data-tab="emendas" type="button">3. Emendas Parlamentares</button>
-      <button class="tab-btn" data-tab="cruzamentos" type="button">4. Análises Cruzadas &amp; Inconsistências</button>
-      <button class="tab-btn" data-tab="relatorios" type="button">5. Relatório Executivo &amp; Repositório</button>
+      <button class="tab-btn active" data-tab="uniao" type="button">1. União (Federal)</button>
+      <button class="tab-btn" data-tab="estados" type="button">2. Estados &amp; DF</button>
+      <button class="tab-btn" data-tab="municipios" type="button">3. Municípios</button>
+      <button class="tab-btn" data-tab="funcoes" type="button">4. Consolidado Função &amp; Subfunção</button>
+      <button class="tab-btn" data-tab="contratacoes" type="button">5. Contratos, Convênios, Diárias &amp; Consultorias</button>
+      <button class="tab-btn" data-tab="emendas" type="button">6. Emendas Parlamentares</button>
+      <button class="tab-btn" data-tab="cruzamentos" type="button">7. Análises Cruzadas &amp; Auditoria de Fontes</button>
+      <button class="tab-btn" data-tab="relatorios" type="button">8. Relatório Executivo (7 Seções) &amp; Repositório</button>
     </div>
   </nav>
 
   <main class="container main-content">
-    <!-- TAB 1: ORÇAMENTO -->
-    <section class="tab-panel active" id="tab-orcamento">
-      <div class="kpi-grid" id="kpiOrcamento"></div>
-
-      <div class="charts-grid two-col">
-        <div class="card">
-          <div class="card-header">
-            <h3>Evolução Histórica (2020–2026)</h3>
-            <span class="hint">Dotação Atualizada × Empenhado × Liquidado por Ano</span>
-          </div>
-          <div class="chart-wrap"><canvas id="chartEvolucao"></canvas></div>
+    <!-- TAB 1: UNIÃO (FEDERAL) -->
+    <section class="tab-panel active" id="tab-uniao">
+      <div class="sphere-header-card">
+        <div class="sphere-title-block">
+          <span class="pill">Esfera Federal · Ente 1 (União)</span>
+          <h2>União (Federal) — Balanço Orçamentário &amp; Financeiro e Execução</h2>
+          <p class="card-desc">Consulta auditável do Orçamento Geral da União (SICONFI RREO Anexo 01 e Anexo 02) com série 2020–2026.</p>
         </div>
-        <div class="card">
-          <div class="card-header">
-            <h3>Execução Orçamentária por Esfera</h3>
-            <span class="hint">Federal × Estadual × Municipal</span>
-          </div>
-          <div class="chart-wrap"><canvas id="chartEsfera"></canvas></div>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-header">
-          <h3>Principais Ações / Funções e Despesas Temáticas</h3>
-          <span class="hint">Top 8 por volume empenhado no recorte</span>
-        </div>
-        <div class="chart-wrap"><canvas id="chartAcoes"></canvas></div>
+        <div class="source-links-box" id="uniaoSourceLinks"></div>
       </div>
 
       <div class="card">
         <div class="card-header">
           <div>
-            <h3>Detalhamento Orçamentário Completo (Códigos e Descrições)</h3>
-            <p class="card-desc">Série 2020–2026 (SICONFI / Tesouro Nacional). Campos sem informação na origem são exibidos como <code>NA</code>.</p>
+            <h3>Balanço Orçamentário &amp; Financeiro (RREO Anexo 01 — União)</h3>
+            <span class="hint">Receita Prevista/Realizada e Despesa (Dotação, Empenhada, Liquidada, Paga e Restos a Pagar). Campos ausentes na origem são exibidos como <code>NA</code>.</span>
           </div>
-          <button class="btn btn-outline btn-sm" id="btnExportOrcamento" type="button">Exportar CSV</button>
+        </div>
+        <div class="kpi-grid anexo01-grid" id="anexoUniao"></div>
+      </div>
+
+      <div class="charts-grid two-col">
+        <div class="card">
+          <div class="card-header">
+            <h3>Evolução Histórica Federal (2020–2026)</h3>
+            <span class="hint">Dotação Atualizada × Empenhado × Liquidado</span>
+          </div>
+          <div class="chart-wrap"><canvas id="chartUniaoEvolucao"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <h3>Principais Funções / Ações Federais</h3>
+            <span class="hint">Top 8 por volume empenhado no recorte</span>
+          </div>
+          <div class="chart-wrap"><canvas id="chartUniaoFuncoes"></canvas></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h3>Detalhamento por Funções, Subfunções e Órgãos — União</h3>
+            <p class="card-desc">Códigos e descrições completos. Valores ausentes na fonte oficial aparecem como <code>NA</code>.</p>
+          </div>
+          <button class="btn btn-outline btn-sm" id="btnExportUniao" type="button">Exportar CSV</button>
         </div>
         <div class="table-wrap">
           <table class="table-detailed">
             <thead>
               <tr>
                 <th>Ano</th>
-                <th>Esfera / UF / Mun.</th>
                 <th>Temática</th>
                 <th>Cód. Órgão</th>
-                <th>Órgão Orçamentário</th>
+                <th>Órgão</th>
                 <th>Cód. UO</th>
-                <th>Unidade Orçamentária</th>
+                <th>UO</th>
                 <th>Cód. Ação</th>
-                <th>Ação Orçamentária</th>
+                <th>Ação</th>
                 <th>Cód. Função</th>
-                <th>Função Orçamentária</th>
+                <th>Função</th>
                 <th>Cód. Subfunção</th>
-                <th>Subfunção Orçamentária</th>
+                <th>Subfunção</th>
                 <th>Cód. RP</th>
-                <th>Resultado Primário</th>
+                <th>RP</th>
                 <th>Cód. GND</th>
                 <th>GND</th>
                 <th class="num">Dotação Atualizada</th>
                 <th class="num">Empenhado</th>
                 <th class="num">Liquidado</th>
+                <th class="num">Pago (ou NA)</th>
                 <th class="num">% Liq./Emp.</th>
+                <th>Fonte Oficial</th>
               </tr>
             </thead>
-            <tbody id="tbodyOrcamento"></tbody>
+            <tbody id="tbodyUniao"></tbody>
           </table>
         </div>
       </div>
     </section>
 
-    <!-- TAB 2: CONTRATAÇÕES, CONVÊNIOS, DIÁRIAS & CONSULTORIAS -->
+    <!-- TAB 2: ESTADOS & DF -->
+    <section class="tab-panel" id="tab-estados">
+      <div class="sphere-header-card">
+        <div class="sphere-title-block">
+          <span class="pill">Esfera Estadual / Distrital</span>
+          <h2>Estados &amp; Distrito Federal — Consulta Individual por Ente</h2>
+          <p class="card-desc">Selecione um Estado ou o DF para auditar seu Balanço Financeiro (Anexo 01), Funções/Subfunções e endpoint oficial no SICONFI.</p>
+        </div>
+        <div class="entity-selector-box">
+          <label for="selectEstadoEnte">Selecionar Estado (Ente Estadual)</label>
+          <select id="selectEstadoEnte"></select>
+        </div>
+      </div>
+
+      <div class="source-bar" id="estadoSourceLinks"></div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h3 id="estadoAnexoTitle">Balanço Financeiro (RREO Anexo 01 — Ente Estadual)</h3>
+            <span class="hint">Receita Prevista/Realizada e Despesa (Dotação, Empenhada, Liquidada, Paga e Restos a Pagar).</span>
+          </div>
+        </div>
+        <div class="kpi-grid anexo01-grid" id="anexoEstado"></div>
+      </div>
+
+      <div class="charts-grid two-col">
+        <div class="card">
+          <div class="card-header">
+            <h3>Evolução do Ente Estadual (2020–2026)</h3>
+            <span class="hint">Dotação Atualizada × Empenhado × Liquidado</span>
+          </div>
+          <div class="chart-wrap"><canvas id="chartEstadoEvolucao"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <h3>Principais Funções no Estado Selecionado</h3>
+            <span class="hint">Top 8 por volume empenhado</span>
+          </div>
+          <div class="chart-wrap"><canvas id="chartEstadoFuncoes"></canvas></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h3>Detalhamento por Funções &amp; Subfunções — Estado / DF</h3>
+            <p class="card-desc">Registros do ente selecionado com códigos completos e <code>NA</code> para campos não disponibilizados na origem.</p>
+          </div>
+          <button class="btn btn-outline btn-sm" id="btnExportEstado" type="button">Exportar CSV</button>
+        </div>
+        <div class="table-wrap">
+          <table class="table-detailed">
+            <thead>
+              <tr>
+                <th>Ano</th>
+                <th>UF</th>
+                <th>Temática</th>
+                <th>Cód. Órgão</th>
+                <th>Órgão</th>
+                <th>Cód. UO</th>
+                <th>UO</th>
+                <th>Cód. Ação</th>
+                <th>Ação</th>
+                <th>Cód. Função</th>
+                <th>Função</th>
+                <th>Cód. Subfunção</th>
+                <th>Subfunção</th>
+                <th>Cód. RP</th>
+                <th>RP</th>
+                <th>Cód. GND</th>
+                <th>GND</th>
+                <th class="num">Dotação Atualizada</th>
+                <th class="num">Empenhado</th>
+                <th class="num">Liquidado</th>
+                <th class="num">Pago (ou NA)</th>
+                <th class="num">% Liq./Emp.</th>
+                <th>Fonte Oficial</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyEstado"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: MUNICÍPIOS -->
+    <section class="tab-panel" id="tab-municipios">
+      <div class="sphere-header-card">
+        <div class="sphere-title-block">
+          <span class="pill">Esfera Municipal</span>
+          <h2>Municípios — Consulta Individual por Ente Municipal</h2>
+          <p class="card-desc">Selecione um Município para auditar seu Balanço Financeiro (Anexo 01), Funções/Subfunções e endpoint oficial no SICONFI.</p>
+        </div>
+        <div class="entity-selector-box">
+          <label for="selectMunicipioEnte">Selecionar Município (Ente Municipal)</label>
+          <select id="selectMunicipioEnte"></select>
+        </div>
+      </div>
+
+      <div class="source-bar" id="municipioSourceLinks"></div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h3 id="municipioAnexoTitle">Balanço Financeiro (RREO Anexo 01 — Ente Municipal)</h3>
+            <span class="hint">Receita Prevista/Realizada e Despesa (Dotação, Empenhada, Liquidada, Paga e Restos a Pagar).</span>
+          </div>
+        </div>
+        <div class="kpi-grid anexo01-grid" id="anexoMunicipio"></div>
+      </div>
+
+      <div class="charts-grid two-col">
+        <div class="card">
+          <div class="card-header">
+            <h3>Evolução do Município (2020–2026)</h3>
+            <span class="hint">Dotação Atualizada × Empenhado × Liquidado</span>
+          </div>
+          <div class="chart-wrap"><canvas id="chartMunicipioEvolucao"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <h3>Principais Funções no Município Selecionado</h3>
+            <span class="hint">Top 8 por volume empenhado</span>
+          </div>
+          <div class="chart-wrap"><canvas id="chartMunicipioFuncoes"></canvas></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h3>Detalhamento por Funções &amp; Subfunções — Município</h3>
+            <p class="card-desc">Registros do município selecionado com códigos completos e <code>NA</code> para campos não disponibilizados na origem.</p>
+          </div>
+          <button class="btn btn-outline btn-sm" id="btnExportMunicipio" type="button">Exportar CSV</button>
+        </div>
+        <div class="table-wrap">
+          <table class="table-detailed">
+            <thead>
+              <tr>
+                <th>Ano</th>
+                <th>Município / UF</th>
+                <th>Temática</th>
+                <th>Cód. Órgão</th>
+                <th>Órgão</th>
+                <th>Cód. UO</th>
+                <th>UO</th>
+                <th>Cód. Ação</th>
+                <th>Ação</th>
+                <th>Cód. Função</th>
+                <th>Função</th>
+                <th>Cód. Subfunção</th>
+                <th>Subfunção</th>
+                <th>Cód. RP</th>
+                <th>RP</th>
+                <th>Cód. GND</th>
+                <th>GND</th>
+                <th class="num">Dotação Atualizada</th>
+                <th class="num">Empenhado</th>
+                <th class="num">Liquidado</th>
+                <th class="num">Pago (ou NA)</th>
+                <th class="num">% Liq./Emp.</th>
+                <th>Fonte Oficial</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyMunicipio"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: CONSOLIDADO POR FUNÇÃO & SUBFUNÇÃO -->
+    <section class="tab-panel" id="tab-funcoes">
+      <div class="info-banner">
+        <strong>Regra Anti-Dupla Contagem (Portaria MOG nº 42/1999):</strong> Os totais abaixo agregam exclusivamente o nível selecionado (<em>Por Função</em> <strong>ou</strong> <em>Por Subfunção</em>), nunca somando Funções e Subfunções juntas.
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h3>Consolidado Orçamentário por Classificação Funcional</h3>
+            <span class="hint">Alterne entre as 28 Funções MOG e o detalhamento por Subfunção.</span>
+          </div>
+          <div class="mode-toggle-group">
+            <div class="segmented-control" role="group" aria-label="Modo de consolidação">
+              <button class="seg-btn active" data-func-mode="funcao" type="button">Por Função (28 Funções MOG)</button>
+              <button class="seg-btn" data-func-mode="subfuncao" type="button">Por Subfunção</button>
+            </div>
+            <button class="btn btn-outline btn-sm" id="btnExportFuncoes" type="button">Exportar CSV</button>
+          </div>
+        </div>
+
+        <div class="kpi-grid" id="kpiFuncoes"></div>
+
+        <div class="chart-wrap chart-wrap-tall"><canvas id="chartFuncoesConsolidado"></canvas></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h3 id="funcoesTableTitle">Tabela Consolidada — Por Função (28 Funções MOG)</h3>
+            <p class="card-desc">Valores consolidados conforme os filtros globais ativos. Campos ausentes são exibidos como <code>NA</code>.</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Código</th>
+                <th id="funcoesColLabel">Função (MOG)</th>
+                <th class="num">Registros</th>
+                <th class="num">Dotação Inicial</th>
+                <th class="num">Dotação Atualizada</th>
+                <th class="num">Empenhado</th>
+                <th class="num">Liquidado</th>
+                <th class="num">Inscrito em RP</th>
+                <th class="num">Pago (ou NA)</th>
+                <th class="num">% Liq./Emp.</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyFuncoes"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: CONTRATOS, CONVÊNIOS, DIÁRIAS & CONSULTORIAS -->
     <section class="tab-panel" id="tab-contratacoes">
       <div class="kpi-grid" id="kpiContratacoes"></div>
 
@@ -231,7 +450,7 @@
         <div class="card-header">
           <div>
             <h3>Contratos, Convênios, Diárias, Consultorias e Favorecidos</h3>
-            <p class="card-desc">Use o filtro <strong>Instrumento / Gasto</strong> ou <strong>Despesa Temática</strong> acima para auditar categorias específicas.</p>
+            <p class="card-desc">Use o filtro global <strong>Instrumento / Gasto</strong> ou <strong>Despesa Temática</strong> acima para auditar categorias específicas.</p>
           </div>
           <button class="btn btn-outline btn-sm" id="btnExportContratacoes" type="button">Exportar CSV</button>
         </div>
@@ -246,7 +465,7 @@
                 <th>Favorecido / CNPJ</th>
                 <th>Objeto</th>
                 <th class="num">Valor</th>
-                <th>Fonte</th>
+                <th>Fonte Oficial</th>
               </tr>
             </thead>
             <tbody id="tbodyContratacoes"></tbody>
@@ -255,7 +474,7 @@
       </div>
     </section>
 
-    <!-- TAB 3: EMENDAS PARLAMENTARES -->
+    <!-- TAB 6: EMENDAS PARLAMENTARES -->
     <section class="tab-panel" id="tab-emendas">
       <div class="kpi-grid" id="kpiEmendas"></div>
 
@@ -304,10 +523,34 @@
       </div>
     </section>
 
-    <!-- TAB 4: ANÁLISES CRUZADAS & INCONSISTÊNCIAS -->
+    <!-- TAB 7: ANÁLISES CRUZADAS & AUDITORIA DE FONTES -->
     <section class="tab-panel" id="tab-cruzamentos">
       <div class="info-banner">
-        <strong>Metodologia de Cruzamento Multi-Fonte:</strong> O motor diário cruza dados do <em>SICONFI</em>, <em>PNCP</em>, <em>Convênios/Diárias/Consultorias</em> e <em>Emendas Parlamentares</em> (2020–2026) para identificar divergências técnicas por território e temática, sem juízo político ou partidário.
+        <strong>Metodologia de Cruzamento Multi-Fonte &amp; Auditoria:</strong> O motor diário cruza dados do <em>SICONFI</em>, <em>SIOP</em>, <em>PNCP</em>, <em>Convênios/Diárias/Consultorias</em> e <em>Emendas Parlamentares</em> (2020–2026) para identificar divergências técnicas e validar a consistência interna das somas, sem juízo político ou partidário.
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h3>Auditoria de Consistência Interna SICONFI &amp; Conferência Externa (SIOP)</h3>
+            <span class="hint" id="auditTimestampHint">Verificação automática: Soma das 28 Funções MOG vs. Total Exceto Intra-Orçamentárias (RREO Anexo 02)</span>
+          </div>
+          <div id="siopComparisonBadge"></div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Ente / Exercício (Chave)</th>
+                <th class="num">Soma 28 Funções MOG (Empenhado)</th>
+                <th class="num">Total Controle SICONFI (Exceto Intra)</th>
+                <th class="num">Divergência (%)</th>
+                <th>Status da Auditoria</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyAuditoriaSiconfi"></tbody>
+          </table>
+        </div>
       </div>
 
       <div class="severity-filters">
@@ -320,14 +563,14 @@
       <div class="findings-grid" id="findingsContainer"></div>
     </section>
 
-    <!-- TAB 5: RELATÓRIO EXECUTIVO & REPOSITÓRIO -->
+    <!-- TAB 8: RELATÓRIO EXECUTIVO (7 SEÇÕES) & REPOSITÓRIO -->
     <section class="tab-panel" id="tab-relatorios">
       <div class="reports-layout">
         <aside class="card reports-sidebar">
           <div class="card-header">
             <h3>Repositório de Relatórios Diários</h3>
           </div>
-          <p class="card-desc">Relatórios estruturados (Introdução, Contexto, Dados, Análise, Discussão, Considerações e Proposições Práticas).</p>
+          <p class="card-desc">Relatórios estruturados em 7 seções (Introdução, Contexto, Dados, Análise, Discussão, Considerações e Proposições Práticas).</p>
           <ul class="reports-list" id="reportsList"></ul>
         </aside>
 
@@ -356,10 +599,14 @@
       </div>
       <div class="modal-body">
         <dl class="glossary-list">
+          <dt>Balanço Orçamentário &amp; Financeiro (RREO Anexo 01)</dt>
+          <dd>Demonstrativo oficial que compara a Receita Prevista/Realizada com a Despesa (Dotação, Empenhada, Liquidada, Paga e Restos a Pagar) de cada ente federativo.</dd>
           <dt>Dotação Inicial e Atualizada</dt>
           <dd>Valor previsto na LOA e seu saldo após créditos adicionais ao longo do ano.</dd>
-          <dt>Empenhado, Liquidado e Pago</dt>
-          <dd>Reserva do recurso (empenho), confirmação da entrega do bem/obra (liquidação) e transferência financeira (pagamento).</dd>
+          <dt>Empenhado, Liquidado, Inscrito em RP e Pago</dt>
+          <dd>Reserva do recurso (empenho), confirmação da entrega do bem/obra (liquidação), saldo empenhado não liquidado/pago inscrito em Restos a Pagar (RP) e transferência financeira (pagamento).</dd>
+          <dt>28 Funções MOG vs. Subfunções</dt>
+          <dd>A Portaria MOG nº 42/1999 padroniza 28 Funções orçamentárias; Subfunções detalham cada Função e jamais devem ser somadas às Funções para evitar dupla contagem.</dd>
           <dt>Convênios, Diárias e Consultorias</dt>
           <dd>Instrumentos específicos monitorados no painel para verificar repasses voluntários, despesas com deslocamentos e contratações técnicas especializadas.</dd>
           <dt>Despesas Temáticas</dt>
@@ -372,7 +619,7 @@
   <footer class="footer">
     <div class="container footer-inner">
       <p>Observatório Orçamentário Cidadão — Série 2020–2026 | Projeto aberto de transparência técnica e controle social.</p>
-      <p>Fontes: SICONFI (Tesouro Nacional) · PNCP · Portal da Transparência / Transferegov · IBGE.</p>
+      <p>Fontes: SICONFI (Tesouro Nacional) · SIOP · PNCP · Portal da Transparência / Transferegov · IBGE.</p>
     </div>
   </footer>
 
