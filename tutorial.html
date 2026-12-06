@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Vídeo Tutorial Interativo — Observatório Orçamentário Cidadão</title>
+  <title>Vídeo Tutorial Interativo — Observatório do Orçamento Federal (SIOP)</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -81,8 +81,8 @@
     <div class="container topbar-inner">
       <div>
         <span class="badge badge-tech">Guia Audiovisual Interativo</span>
-        <h1>Vídeo Tutorial: Como Usar o Observatório Orçamentário</h1>
-        <p class="subtitle">Aprenda em 2 minutos a filtrar dados de 2020–2026, auditar contratos/convênios/diárias e consultar relatórios diários.</p>
+        <h1>Vídeo Tutorial: Como Usar o Observatório do Orçamento Federal</h1>
+        <p class="subtitle">Aprenda em 2 minutos a filtrar dados federais de 2020–2026 no padrão SIOP, auditar contratações/convênios/diárias e consultar relatórios diários.</p>
       </div>
       <div class="topbar-actions">
         <a class="btn btn-primary" href="index.html">Voltar ao Painel</a>
@@ -114,40 +114,40 @@
   <script>
     const CHAPTERS = [
       {
-        kicker: "Capítulo 1 de 6 · Visão Geral",
-        title: "Transparência Multi-Esfera (2020–2026)",
-        visual: "🌐 <strong>Filtros Globais:</strong> Escolha o <code>Ano (2020–2026)</code>, a <code>Esfera (Federal, Estadual ou Municipal)</code>, o <code>Estado (UF)</code> e o <code>Município</code> para cruzar os dados do seu território.",
-        narration: "Bem-vindo ao Observatório Orçamentário Cidadão. Na barra superior de filtros, você pode selecionar qualquer ano de 2020 a 2026 e alternar entre as esferas Federal, Estadual e Municipal."
+        kicker: "Capítulo 1 de 6 · Visão Geral (SIOP 2020–2026)",
+        title: "Orçamento Federal no Padrão SIOP",
+        visual: "🌐 <strong>Filtros Globais:</strong> Escolha o <code>Ano (2020–2026)</code>, o <code>Órgão Federal</code>, a <code>Despesa Temática</code> e o <code>Instrumento / Gasto</code> para cruzar os dados da União.",
+        narration: "Bem-vindo ao Observatório do Orçamento Federal no padrão SIOP. Na barra superior de filtros, você seleciona qualquer ano de 2020 a 2026, filtra por Órgão Federal e acompanha PLOA, Dotação, Empenhado, Liquidado e Pago."
       },
       {
-        kicker: "Capítulo 2 de 6 · Despesas Temáticas",
-        title: "Filtre por Temas Prioritários da Sociedade",
-        visual: "🏷️ <strong>Temáticas:</strong> Indígena · Mulher · Meio Ambiente · Saúde · Educação · Defesa · Transportes · Desenvolvimento Regional · Desenvolvimento Social.",
-        narration: "Com o filtro de Despesa Temática, você acompanha diretamente quanto recurso foi destinado a áreas como Indígena, Mulher, Meio Ambiente, Saúde, Defesa, Transportes e Desenvolvimento Regional."
+        kicker: "Capítulo 2 de 6 · Detalhamento & Despesas Temáticas",
+        title: "Classificação SIOP e Temas Prioritários",
+        visual: "🏷️ <strong>Parâmetros SIOP:</strong> Órgão Orçamentário, UO, Ação, Função, Subfunção, RP e GND · <strong>Temáticas:</strong> Indígena, Mulher, Meio Ambiente, Saúde, Educação, Defesa e mais.",
+        narration: "Na aba Detalhamento Padrão SIOP e nos filtros temáticos, você acompanha diretamente os códigos e descrições de Órgão, Unidade Orçamentária, Ação, Função, Subfunção, Resultado Primário e GND."
       },
       {
-        kicker: "Capítulo 3 de 6 · Orçamento (SICONFI)",
-        title: "Órgãos, Unidades Orçamentárias e Ações",
-        visual: "📊 <strong>Ciclo do Gasto:</strong> Dotação Inicial → Dotação Atualizada → Empenhado (reservado) → Liquidado (entregue) → Pago.",
-        narration: "Na primeira aba, acompanhe a evolução histórica desde 2020 e compare o valor empenhado com o liquidado. Diferenças grandes indicam entregas pendentes ou restos a pagar."
+        kicker: "Capítulo 3 de 6 · Consolidado por Função & Subfunção",
+        title: "Visão por Função e Subfunção (SIOP)",
+        visual: "📊 <strong>Ciclo do Gasto Federal:</strong> PLOA → Dotação Inicial → Dotação Atualizada → Empenhado → Liquidado → Pago (sem dupla contagem).",
+        narration: "Na terceira aba, alterne entre Por Função e Por Subfunção no padrão SIOP, comparando PLOA, Dotação, Empenhado, Liquidado e Pago sem risco de dupla contagem."
       },
       {
-        kicker: "Capítulo 4 de 6 · Instrumentos Específicos",
-        title: "Contratos, Convênios, Diárias e Consultorias",
-        visual: "🔎 <strong>Auditoria de Gastos:</strong> Use o filtro <code>Instrumento / Gasto</code> para isolar Contratos do PNCP, Convênios, Diárias ou Consultorias e ver o ranking de favorecidos.",
-        narration: "Na segunda aba, você pode verificar não apenas licitações e contratos do PNCP, mas também convênios, diárias e consultorias, identificando os principais favorecidos e acessando os links oficiais."
+        kicker: "Capítulo 4 de 6 · Instrumentos Federais",
+        title: "Contratações Federais, Convênios, Diárias e Consultorias",
+        visual: "🔎 <strong>Auditoria de Gastos da União:</strong> Use o filtro <code>Instrumento / Gasto</code> para isolar Contratos do PNCP, Convênios, Diárias ou Consultorias por Cód. Órgão e Favorecido.",
+        narration: "Na quarta aba, você audita contratações federais, convênios, diárias e consultorias alinhados ao código do órgão no SIOP, identificando os principais favorecidos e links oficiais."
       },
       {
-        kicker: "Capítulo 5 de 6 · Emendas & Cruzamentos",
-        title: "Emendas Parlamentares e Checagem de Inconsistências",
-        visual: "⚖️ <strong>Foco Técnico e Apartidário:</strong> O motor diário cruza SICONFI, PNCP e Emendas para sinalizar baixa liquidação, dispensas elevadas ou emendas sem pagamento local.",
-        narration: "Nas abas 3 e 4, o painel cruza emendas parlamentares com a execução local e aponta possíveis inconsistências técnicas em linguagem simples, sem qualquer crítica política ou partidária."
+        kicker: "Capítulo 5 de 6 · Emendas & Auditoria SIOP × SICONFI",
+        title: "Emendas Federais (RP6/RP7/RP8) e Análises Cruzadas",
+        visual: "⚖️ <strong>Foco Técnico e Apartidário:</strong> Emendas RP6, RP7 e RP8 por Função e UF Destino, além do comparativo oficial SIOP × SICONFI União × PNCP.",
+        narration: "Nas abas 5 e 6, acompanhe emendas parlamentares federais RP6, RP7 e RP8 e confira o comparativo técnico entre SIOP, SICONFI da União e PNCP, sem crítica política ou partidária."
       },
       {
         kicker: "Capítulo 6 de 6 · Relatórios Diários",
         title: "Relatório Executivo em 7 Seções & Repositório",
-        visual: "📄 <strong>Link Permanente:</strong> Todos os dias às 06h BRT um novo relatório é arquivado com Introdução, Contexto, Dados, Análise, Discussão, Considerações e Proposições Práticas.",
-        narration: "Por fim, na aba 5, você acessa o relatório executivo diário completo em sete seções analíticas e pode copiar o link permanente de qualquer data histórica para controle social."
+        visual: "📄 <strong>Link Permanente:</strong> Todos os dias às 06h BRT um novo relatório do Orçamento Federal é arquivado com 7 seções analíticas e link permanente.",
+        narration: "Por fim, na aba 7, você acessa o relatório executivo diário completo em sete seções analíticas e pode copiar o link permanente de qualquer data histórica."
       }
     ];
 
