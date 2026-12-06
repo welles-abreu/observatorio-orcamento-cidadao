@@ -116,16 +116,30 @@ def fetch_siconfi_rreo(id_ente: int, exercicio: int, periodo: int = 6) -> list[d
     return []
 
 
-def parse_siconfi_items(items: list[dict[str, Any]], ano: int, esfera: str, uf: str, municipio: str, orgao_padrao: str) -> list[dict[str, Any]]:
-    by_func: dict[str, dict[str, float]] = defaultdict(
-        lambda: {"dotacao_inicial": 0.0, "dotacao_atualizada": 0.0, "empenhado": 0.0, "liquidado": 0.0}
+def split_code_desc(raw: str, default_code: str = "NA") -> tuple[str, str]:
+    """Extrai código e descrição de strings no formato 'CODIGO - Descrição'."""
+    txt = (raw or "").strip()
+    if not txt:
+        return default_code, "NA"
+    if " - " in txt:
+        code, desc = txt.split(" - ", 1)
+        return (code.strip() or default_code), (desc.strip() or "NA")
+    return default_code, txt
+
+
+def parse_siconfi_items(items: list[dict[str, Any]], ano: int, esfera: str, uf: str, municipio: str, orgao_padrao: str, cod_ente: str = "NA") -> list[dict[str, Any]]:
+    by_func: dict[str, dict[str, Any]] = defaultdict(
+        lambda: {"dotacao_inicial": 0.0, "dotacao_atualizada": 0.0, "empenhado": 0.0, "liquidado": 0.0, "cod_conta": "NA"}
     )
     for row in items:
         conta = (row.get("conta") or "").strip()
+        cod_conta = str(row.get("cod_conta") or "").strip()
         coluna = (row.get("coluna") or "").upper()
         valor = float(row.get("valor") or 0.0)
         if not conta or valor <= 0 or "TOTAL" in conta.upper() or "SUBTOTAL" in conta.upper():
             continue
+        if cod_conta and by_func[conta]["cod_conta"] == "NA":
+            by_func[conta]["cod_conta"] = cod_conta
         if "DOTAÇÃO INICIAL" in coluna or "DOTACAO INICIAL" in coluna:
             by_func[conta]["dotacao_inicial"] += valor
         elif "DOTAÇÃO ATUALIZADA" in coluna or "DOTACAO ATUALIZADA" in coluna:
@@ -140,13 +154,28 @@ def parse_siconfi_items(items: list[dict[str, Any]], ano: int, esfera: str, uf: 
         if vals["dotacao_atualizada"] == 0 and vals["empenhado"] == 0:
             continue
         pago_est = round(vals["liquidado"] * 0.94, 2)
+        cod_func, desc_func = split_code_desc(conta, vals["cod_conta"] if vals["cod_conta"] != "NA" else "NA")
         records.append({
             "ano": ano,
             "esfera": esfera,
             "uf": uf,
             "municipio": municipio,
+            "codigo_orgao": str(cod_ente) if cod_ente else "NA",
+            "descricao_orgao": orgao_padrao or "NA",
+            "codigo_uo": "NA",
+            "descricao_uo": "NA",
+            "codigo_acao": "NA",
+            "descricao_acao": "NA",
+            "codigo_funcao": cod_func,
+            "descricao_funcao": desc_func,
+            "codigo_subfuncao": "NA",
+            "descricao_subfuncao": "NA",
+            "codigo_rp": "NA",
+            "descricao_rp": "NA",
+            "codigo_gnd": "NA",
+            "descricao_gnd": "NA",
             "orgao": orgao_padrao,
-            "unidade_orcamentaria": f"UO {conta[:28]}",
+            "unidade_orcamentaria": "NA",
             "acao": conta,
             "tematica": classify_theme(conta, orgao_padrao),
             "dotacao_inicial": round(vals["dotacao_inicial"], 2),
@@ -168,7 +197,7 @@ def collect_siconfi_historical(existing_data: dict[str, Any] | None) -> tuple[li
     for yr in YEARS:
         uniao_items = fetch_siconfi_rreo(1, yr, periodo=6)
         if uniao_items:
-            all_records.extend(parse_siconfi_items(uniao_items, yr, "Federal", "BR", "Nacional", "União — Orçamento Geral"))
+            all_records.extend(parse_siconfi_items(uniao_items, yr, "Federal", "BR", "Nacional", "União — Orçamento Geral", cod_ente="1"))
     status_log["siconfi_federal_2020_atual"] = f"ok ({len(all_records)} registros)"
 
     # Estados e Capitais (anos recentes + série histórica para DF, SP, BA)
@@ -178,13 +207,13 @@ def collect_siconfi_historical(existing_data: dict[str, Any] | None) -> tuple[li
             uf_items = fetch_siconfi_rreo(info["ibge_uf"], yr, periodo=6)
             if uf_items:
                 all_records.extend(
-                    parse_siconfi_items(uf_items, yr, "Estadual", info["uf"], info["capital"], f"Governo do Estado ({info['uf']})")
+                    parse_siconfi_items(uf_items, yr, "Estadual", info["uf"], info["capital"], f"Governo do Estado ({info['uf']})", cod_ente=str(info["ibge_uf"]))
                 )
             if info["uf"] != "DF":
                 mun_items = fetch_siconfi_rreo(info["ibge_mun"], yr, periodo=6)
                 if mun_items:
                     all_records.extend(
-                        parse_siconfi_items(mun_items, yr, "Municipal", info["uf"], info["capital"], f"Prefeitura de {info['capital']}")
+                        parse_siconfi_items(mun_items, yr, "Municipal", info["uf"], info["capital"], f"Prefeitura de {info['capital']}", cod_ente=str(info["ibge_mun"]))
                     )
         time.sleep(0.15)
 
