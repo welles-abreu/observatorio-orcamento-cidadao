@@ -1,4 +1,4 @@
-# Observatório do Orçamento Federal Brasileiro (2020–2026)
+# Observatório Orçamentário Federal (2020–2026)
 
 Painel público e apartidário de transparência do **Orçamento Federal Brasileiro (União)** no padrão oficial do **SIOP**, integrando contratações públicas federais, convênios, diárias, consultorias e emendas parlamentares, com **atualização diária automática**, **análises cruzadas multi-fonte (SIOP × SICONFI União × PNCP)** e **repositório histórico de relatórios executivos diários** para controle social e accountability.
 
