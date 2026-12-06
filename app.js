@@ -157,9 +157,11 @@
       options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } },
     });
 
+    const na = (v) => (v !== undefined && v !== null && String(v).trim() !== '' ? String(v).trim() : 'NA');
+
     const tbody = el('tbodyOrcamento');
     if (!rows.length) {
-      tbody.innerHTML = '<tr><td colspan="9">Nenhum registro orçamentário encontrado para os filtros selecionados.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="21">Nenhum registro orçamentário encontrado para os filtros selecionados.</td></tr>';
       return;
     }
     tbody.innerHTML = rows
@@ -167,11 +169,23 @@
       .map(
         (r) => `
       <tr>
-        <td><code>${esc(r.ano || 2026)}</code></td>
-        <td><span class="pill">${esc(r.esfera)}</span><br><small class="hint">${esc(r.uf)} / ${esc(r.municipio)}</small></td>
-        <td><span class="pill">${esc(r.tematica || 'Geral')}</span></td>
-        <td><strong>${esc(r.orgao)}</strong><br><small class="hint">${esc(r.unidade_orcamentaria)}</small></td>
-        <td>${esc(r.acao)}</td>
+        <td><code>${esc(na(r.ano))}</code></td>
+        <td><span class="pill">${esc(na(r.esfera))}</span><br><small class="hint">${esc(na(r.uf))} / ${esc(na(r.municipio))}</small></td>
+        <td><span class="pill">${esc(na(r.tematica))}</span></td>
+        <td class="code-col"><code>${esc(na(r.codigo_orgao))}</code></td>
+        <td>${esc(na(r.descricao_orgao || r.orgao))}</td>
+        <td class="code-col"><code>${esc(na(r.codigo_uo))}</code></td>
+        <td>${esc(na(r.descricao_uo))}</td>
+        <td class="code-col"><code>${esc(na(r.codigo_acao))}</code></td>
+        <td>${esc(na(r.descricao_acao))}</td>
+        <td class="code-col"><code>${esc(na(r.codigo_funcao))}</code></td>
+        <td>${esc(na(r.descricao_funcao))}</td>
+        <td class="code-col"><code>${esc(na(r.codigo_subfuncao))}</code></td>
+        <td>${esc(na(r.descricao_subfuncao))}</td>
+        <td class="code-col"><code>${esc(na(r.codigo_rp))}</code></td>
+        <td>${esc(na(r.descricao_rp))}</td>
+        <td class="code-col"><code>${esc(na(r.codigo_gnd))}</code></td>
+        <td>${esc(na(r.descricao_gnd))}</td>
         <td class="num">${fmtBRL(r.dotacao_atualizada)}</td>
         <td class="num">${fmtBRL(r.empenhado)}</td>
         <td class="num">${fmtBRL(r.liquidado)}</td>
