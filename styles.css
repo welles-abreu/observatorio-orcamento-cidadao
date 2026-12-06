@@ -327,6 +327,17 @@ td.num, th.num {
   white-space: nowrap;
 }
 
+td.code-col {
+  font-family: 'JetBrains Mono', monospace;
+  white-space: nowrap;
+}
+
+.table-detailed th,
+.table-detailed td {
+  white-space: nowrap;
+  font-size: 0.8rem;
+}
+
 tbody tr:hover { background: #f8fbff; }
 
 .pill {
