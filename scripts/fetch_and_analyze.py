@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
 """
-Coletor Diário (Série 2020–2026), Classificador Temático, Motor de Análises Cruzadas
+Coletor Diário (Série 2020–Atual), Classificador Temático, Motor de Análises Cruzadas
 e Gerador de Relatório Executivo Estruturado (7 seções).
-Foco estritamente técnico e apartidário para transparência orçamentária
-nas esferas Federal, Estadual e Municipal.
+Foco 100% no Orçamento Federal Brasileiro utilizando o endpoint SPARQL oficial do SIOP/MPO
+como padrão primário, integrado ao PNCP (esfera Federal), Emendas Parlamentares e auditoria
+externa cruzada com o SICONFI União (RREO Anexo 01).
 """
 
 from __future__ import annotations
 
+import csv
 import datetime as dt
+import io
 import json
 import os
 import time
@@ -31,14 +34,28 @@ NOW_ISO = NOW_BRT.isoformat(timespec="seconds")
 YEAR = NOW_BRT.year
 YEARS = list(range(2020, YEAR + 1))
 
+SIOP_SPARQL_URL = "https://www1.siop.planejamento.gov.br/sparql/"
+SIOP_FONTE = "SIOP / MPO (SPARQL Oficial)"
+
 HEADERS = {
-    "User-Agent": "Observatorio-Orcamento-Cidadao/2.0 (Transparencia Publica; +https://github.com)"
+    "User-Agent": "Observatorio-Orcamento-Federal/3.0 (Transparencia Publica; +https://github.com)"
+}
+
+SIOP_RP_MAP: dict[str, str] = {
+    "0": "Financeiro",
+    "1": "Primário Obrigatório",
+    "2": "Primário Discricionário",
+    "3": "PAC / Discricionário",
+    "6": "Emenda Individual",
+    "7": "Emenda de Bancada",
+    "8": "Emenda de Comissão",
+    "9": "Emenda de Relator",
 }
 
 THEME_RULES: list[tuple[str, list[str]]] = [
     ("Indígena", ["indígena", "indigena", "funai", "sesai", "aldeia", "etnia", "povos originários"]),
     ("Mulher", ["mulher", "mulheres", "feminino", "maria da penha", "maternidade", "gênero", "genero"]),
-    ("Meio Ambiente", ["meio ambiente", "ambiental", "floresta", "clima", "ibama", "icmbio", "desmatamento", "sustentável", "resíduos"]),
+    ("Meio Ambiente", ["meio ambiente", "ambiental", "floresta", "clima", "ibama", "icmbio", "desmatamento", "sustentável", "resíduos", "gestão ambiental"]),
     ("Desenvolvimento Regional", ["desenvolvimento regional", "midr", "semiárido", "semiarido", "irrigação", "irrigacao", "codevasf", "sudene", "sudeco", "carro-pipa"]),
     ("Desenvolvimento Social", ["assistência social", "assistencia social", "desenvolvimento social", "bolsa família", "cras", "creas", "fome", "vulnerabilidade"]),
     ("Saúde", ["saúde", "saude", "sus", "hospital", "medicamento", "atenção básica", "vacina", "enfermagem", "upa"]),
@@ -48,19 +65,6 @@ THEME_RULES: list[tuple[str, list[str]]] = [
     ("Infraestrutura & Saneamento", ["urbanismo", "saneamento", "drenagem", "encosta", "água", "esgoto", "habitação", "habitacao"]),
     ("Segurança Pública", ["segurança pública", "seguranca publica", "polícia", "policia", "penitenciário", "defesa civil"]),
     ("Agricultura & Irrigação", ["agricultura", "agropecuária", "agropecuaria", "rural", "safra", "embrapa", "pesca"]),
-]
-
-UFS_CAPITAIS = [
-    {"uf": "DF", "nome_uf": "Distrito Federal", "ibge_uf": 53, "capital": "Brasília", "ibge_mun": 5300108},
-    {"uf": "SP", "nome_uf": "São Paulo", "ibge_uf": 35, "capital": "São Paulo", "ibge_mun": 3550308},
-    {"uf": "RJ", "nome_uf": "Rio de Janeiro", "ibge_uf": 33, "capital": "Rio de Janeiro", "ibge_mun": 3304557},
-    {"uf": "MG", "nome_uf": "Minas Gerais", "ibge_uf": 31, "capital": "Belo Horizonte", "ibge_mun": 3106200},
-    {"uf": "BA", "nome_uf": "Bahia", "ibge_uf": 29, "capital": "Salvador", "ibge_mun": 2927408},
-    {"uf": "PR", "nome_uf": "Paraná", "ibge_uf": 41, "capital": "Curitiba", "ibge_mun": 4106902},
-    {"uf": "RS", "nome_uf": "Rio Grande do Sul", "ibge_uf": 43, "capital": "Porto Alegre", "ibge_mun": 4314902},
-    {"uf": "PE", "nome_uf": "Pernambuco", "ibge_uf": 26, "capital": "Recife", "ibge_mun": 2611606},
-    {"uf": "CE", "nome_uf": "Ceará", "ibge_uf": 23, "capital": "Fortaleza", "ibge_mun": 2304400},
-    {"uf": "PA", "nome_uf": "Pará", "ibge_uf": 15, "capital": "Belém", "ibge_mun": 1501402},
 ]
 
 
@@ -85,72 +89,21 @@ def classify_instrument(modalidade: str, objeto: str) -> str:
     return "Contratos & Licitações"
 
 
-def safe_get_json(url: str, params: dict[str, Any] | None = None, headers: dict[str, str] | None = None, timeout: int = 18) -> tuple[Any | None, str]:
-    merged_headers = {**HEADERS, **(headers or {})}
+def to_float(value: Any) -> float:
+    """Converte com segurança valores numéricos vindos de CSV/JSON."""
+    if value is None or value == "":
+        return 0.0
+    if isinstance(value, (int, float)):
+        return float(value)
+    text = str(value).strip()
+    if "," in text and "." in text:
+        text = text.replace(".", "").replace(",", ".")
+    elif "," in text:
+        text = text.replace(",", ".")
     try:
-        resp = requests.get(url, params=params, headers=merged_headers, timeout=timeout)
-        if resp.status_code == 200:
-            return resp.json(), "ok"
-        return None, f"http_{resp.status_code}"
-    except requests.RequestException as exc:
-        return None, f"erro_{type(exc).__name__}"
-
-
-def fetch_siconfi_rreo(
-    id_ente: int,
-    exercicio: int,
-    periodo: int = 6,
-    no_anexo: str = "RREO-Anexo 02",
-) -> tuple[list[dict[str, Any]], int, str]:
-    base_url = "https://apidatalake.tesouro.gov.br/ords/siconfi/tt/rreo"
-    periodos = [periodo] if exercicio < YEAR else [6, 5, 4, 3, 2, 1]
-    for per in periodos:
-        params = {
-            "an_exercicio": exercicio,
-            "nr_periodo": per,
-            "co_tipo_demonstrativo": "RREO",
-            "no_anexo": no_anexo,
-            "id_ente": id_ente,
-        }
-        data, status = safe_get_json(base_url, params=params, timeout=18)
-        if status == "ok" and isinstance(data, dict) and data.get("items"):
-            fonte_url = f"{base_url}?{urlencode(params)}"
-            return data["items"], per, fonte_url
-        time.sleep(0.15)
-    return [], 0, ""
-
-
-# 28 Funções Oficiais da Portaria MOG nº 42/1999 (evita dupla contagem entre Função, Subfunção e Totais no SICONFI)
-MOG_FUNCTIONS: dict[str, tuple[str, str]] = {
-    "legislativa": ("01", "Legislativa"),
-    "judiciária": ("02", "Judiciária"),
-    "essencial à justiça": ("03", "Essencial à Justiça"),
-    "administração": ("04", "Administração"),
-    "defesa nacional": ("05", "Defesa Nacional"),
-    "segurança pública": ("06", "Segurança Pública"),
-    "relações exteriores": ("07", "Relações Exteriores"),
-    "assistência social": ("08", "Assistência Social"),
-    "previdência social": ("09", "Previdência Social"),
-    "saúde": ("10", "Saúde"),
-    "trabalho": ("11", "Trabalho"),
-    "educação": ("12", "Educação"),
-    "cultura": ("13", "Cultura"),
-    "direitos da cidadania": ("14", "Direitos da Cidadania"),
-    "urbanismo": ("15", "Urbanismo"),
-    "habitação": ("16", "Habitação"),
-    "saneamento": ("17", "Saneamento"),
-    "gestão ambiental": ("18", "Gestão Ambiental"),
-    "ciência e tecnologia": ("19", "Ciência e Tecnologia"),
-    "agricultura": ("20", "Agricultura"),
-    "organização agrária": ("21", "Organização Agrária"),
-    "indústria": ("22", "Indústria"),
-    "comércio e serviços": ("23", "Comércio e Serviços"),
-    "comunicações": ("24", "Comunicações"),
-    "energia": ("25", "Energia"),
-    "transporte": ("26", "Transporte"),
-    "desporto e lazer": ("27", "Desporto e Lazer"),
-    "encargos especiais": ("28", "Encargos Especiais"),
-}
+        return float(text)
+    except ValueError:
+        return 0.0
 
 
 def split_code_desc(raw: str, default_code: str = "NA") -> tuple[str, str]:
@@ -164,316 +117,353 @@ def split_code_desc(raw: str, default_code: str = "NA") -> tuple[str, str]:
     return default_code, txt
 
 
-def parse_siconfi_anexo01(
-    items: list[dict[str, Any]],
-    ano: int,
-    esfera: str,
-    uf: str,
-    municipio: str,
-    orgao_padrao: str,
-    cod_ente: str = "NA",
-    fonte_url: str = "",
-) -> dict[str, Any] | None:
-    """Extrai totais financeiros do ente a partir do RREO Anexo 01 (Balanço Orçamentário)."""
-    if not items:
-        return None
-
-    totals: dict[str, float] = {
-        "receita_prevista_inicial": 0.0,
-        "receita_prevista_atualizada": 0.0,
-        "receita_realizada": 0.0,
-        "despesa_dotacao_inicial": 0.0,
-        "despesa_dotacao_atualizada": 0.0,
-        "despesa_empenhada": 0.0,
-        "despesa_liquidada": 0.0,
-        "despesa_paga": 0.0,
-        "restos_a_pagar": 0.0,
-    }
-
-    for row in items:
-        cod_conta = (row.get("cod_conta") or "").strip()
-        conta_low = (row.get("conta") or "").strip().lower()
-        coluna = (row.get("coluna") or "").upper()
-        valor = float(row.get("valor") or 0.0)
-
-        is_receita = cod_conta == "ReceitasExcetoIntraOrcamentarias" or conta_low.startswith("receitas (exceto intra")
-        is_despesa = cod_conta == "DespesasExcetoIntraOrcamentarias" or conta_low.startswith("despesas (exceto intra")
-
-        if is_receita:
-            if "PREVISÃO INICIAL" in coluna or "PREVISAO INICIAL" in coluna:
-                totals["receita_prevista_inicial"] = valor
-            elif "PREVISÃO ATUALIZADA" in coluna or "PREVISAO ATUALIZADA" in coluna:
-                totals["receita_prevista_atualizada"] = valor
-            elif ("ATÉ O BIMESTRE" in coluna or "ATE O BIMESTRE" in coluna) and "%" not in coluna:
-                totals["receita_realizada"] = valor
-        elif is_despesa:
-            if "DOTAÇÃO INICIAL" in coluna or "DOTACAO INICIAL" in coluna:
-                totals["despesa_dotacao_inicial"] = valor
-            elif "DOTAÇÃO ATUALIZADA" in coluna or "DOTACAO ATUALIZADA" in coluna:
-                totals["despesa_dotacao_atualizada"] = valor
-            elif "DESPESAS EMPENHADAS" in coluna and ("ATÉ O BIMESTRE" in coluna or "ATE O BIMESTRE" in coluna):
-                totals["despesa_empenhada"] = valor
-            elif "DESPESAS LIQUIDADAS" in coluna and ("ATÉ O BIMESTRE" in coluna or "ATE O BIMESTRE" in coluna):
-                totals["despesa_liquidada"] = valor
-            elif "DESPESAS PAGAS" in coluna and ("ATÉ O BIMESTRE" in coluna or "ATE O BIMESTRE" in coluna):
-                totals["despesa_paga"] = valor
-            elif "INSCRITAS EM RESTOS A PAGAR" in coluna:
-                totals["restos_a_pagar"] = valor
-
-    if all(v == 0.0 for v in totals.values()):
-        return None
-
-    return {
-        "ano": ano,
-        "esfera": esfera,
-        "uf": uf,
-        "municipio": municipio,
-        "codigo_orgao": str(cod_ente) if cod_ente else "NA",
-        "descricao_orgao": orgao_padrao or "NA",
-        "orgao": orgao_padrao,
-        **{k: round(v, 2) for k, v in totals.items()},
-        "fonte": "SICONFI / Tesouro Nacional (RREO Anexo 01)",
-        "fonte_url": fonte_url,
-    }
+def map_rp_description(rp_cod: str) -> str:
+    """Mapeia o código de Resultado Primário (RP) para a descrição oficial do SIOP."""
+    code = (rp_cod or "").strip()
+    if not code or code == "NA":
+        return "NA"
+    return SIOP_RP_MAP.get(code, f"RP {code}")
 
 
-def _new_anexo02_bucket() -> dict[str, Any]:
-    return {
-        "dotacao_inicial": 0.0,
-        "dotacao_atualizada": 0.0,
-        "empenhado": 0.0,
-        "saldo_empenhar": 0.0,
-        "liquidado": 0.0,
-        "saldo_liquidar": 0.0,
-        "inscritas_rp": 0.0,
-    }
+def infer_rp_code_from_tipo(tipo_emenda: str) -> str:
+    """Infere o código RP oficial do SIOP a partir do tipo de emenda parlamentar."""
+    low = (tipo_emenda or "").lower()
+    if "bancada" in low:
+        return "7"
+    if "comissão" in low or "comissao" in low:
+        return "8"
+    if "relator" in low:
+        return "9"
+    if "individual" in low:
+        return "6"
+    return "6"
 
 
-def _accumulate_anexo02_col(bucket: dict[str, Any], coluna: str, valor: float) -> None:
-    if "DOTAÇÃO INICIAL" in coluna or "DOTACAO INICIAL" in coluna:
-        bucket["dotacao_inicial"] += valor
-    elif "DOTAÇÃO ATUALIZADA" in coluna or "DOTACAO ATUALIZADA" in coluna:
-        bucket["dotacao_atualizada"] += valor
-    elif "DESPESAS EMPENHADAS" in coluna and ("ATÉ O BIMESTRE" in coluna or "ATE O BIMESTRE" in coluna):
-        bucket["empenhado"] += valor
-    elif "(A-B)" in coluna or "SALDO (C)" in coluna:
-        bucket["saldo_empenhar"] += valor
-    elif "DESPESAS LIQUIDADAS" in coluna and ("ATÉ O BIMESTRE" in coluna or "ATE O BIMESTRE" in coluna):
-        bucket["liquidado"] += valor
-    elif "(A-D)" in coluna or "SALDO (E)" in coluna:
-        bucket["saldo_liquidar"] += valor
-    elif "INSCRITAS EM RESTOS A PAGAR" in coluna:
-        bucket["inscritas_rp"] += valor
+def safe_get_json(
+    url: str,
+    params: dict[str, Any] | None = None,
+    headers: dict[str, str] | None = None,
+    timeout: int = 18,
+) -> tuple[Any | None, str]:
+    merged_headers = {**HEADERS, **(headers or {})}
+    try:
+        resp = requests.get(url, params=params, headers=merged_headers, timeout=timeout)
+        if resp.status_code == 200:
+            return resp.json(), "ok"
+        return None, f"http_{resp.status_code}"
+    except requests.RequestException as exc:
+        return None, f"erro_{type(exc).__name__}"
 
 
-def _build_anexo02_record(
-    vals: dict[str, Any],
-    ano: int,
-    esfera: str,
-    uf: str,
-    municipio: str,
-    orgao_padrao: str,
-    cod_ente: str,
-    cod_func: str,
-    desc_func: str,
-    cod_subfunc: str,
-    desc_subfunc: str,
-    fonte_url: str,
-) -> dict[str, Any]:
-    acao_label = (
-        f"{cod_func} - {desc_func}"
-        if desc_subfunc == "NA"
-        else f"{cod_func} - {desc_func} / {desc_subfunc}"
-    )
-    return {
-        "ano": ano,
-        "esfera": esfera,
-        "uf": uf,
-        "municipio": municipio,
-        "codigo_orgao": str(cod_ente) if cod_ente else "NA",
-        "descricao_orgao": orgao_padrao or "NA",
-        "codigo_uo": "NA",
-        "descricao_uo": "NA",
-        "codigo_acao": "NA",
-        "descricao_acao": "NA",
-        "codigo_funcao": cod_func or "NA",
-        "descricao_funcao": desc_func or "NA",
-        "codigo_subfuncao": cod_subfunc or "NA",
-        "descricao_subfuncao": desc_subfunc or "NA",
-        "codigo_rp": "NA",
-        "descricao_rp": "NA",
-        "codigo_gnd": "NA",
-        "descricao_gnd": "NA",
-        "orgao": orgao_padrao,
-        "unidade_orcamentaria": "NA",
-        "acao": acao_label,
-        "tematica": classify_theme(desc_func, "" if desc_subfunc == "NA" else desc_subfunc, orgao_padrao),
-        "dotacao_inicial": round(vals["dotacao_inicial"], 2),
-        "dotacao_atualizada": round(vals["dotacao_atualizada"], 2),
-        "empenhado": round(vals["empenhado"], 2),
-        "saldo_empenhar": round(vals["saldo_empenhar"], 2),
-        "liquidado": round(vals["liquidado"], 2),
-        "saldo_liquidar": round(vals["saldo_liquidar"], 2),
-        "inscritas_rp": round(vals["inscritas_rp"], 2),
-        "pago": None,
-        "fonte": "SICONFI / Tesouro Nacional (RREO Anexo 02)",
-        "fonte_url": fonte_url,
-    }
-
-
-def parse_siconfi_anexo02(
-    items: list[dict[str, Any]],
-    ano: int,
-    esfera: str,
-    uf: str,
-    municipio: str,
-    orgao_padrao: str,
-    cod_ente: str = "NA",
-    fonte_url: str = "",
-) -> tuple[list[dict[str, Any]], list[dict[str, Any]], float]:
-    """
-    Extrai as 28 funções oficiais (Portaria MOG 42/1999) e suas subfunções filhas do RREO Anexo 02,
-    estritamente da seção EXCETO INTRA-ORÇAMENTÁRIAS (parando antes de INTRA-ORÇAMENTÁRIAS).
-    Retorna (funcoes, subfuncoes, total_exceto_intra_empenhado).
-    """
-    by_func: dict[str, dict[str, Any]] = {}
-    by_subfunc: dict[tuple[str, str], dict[str, Any]] = {}
-    control_total_emp = 0.0
-    in_intra_by_col: dict[str, bool] = {}
-    current_func_by_col: dict[str, tuple[str, str]] = {}
-
-    for row in items:
-        cod_conta = (row.get("cod_conta") or "").strip()
-        conta = (row.get("conta") or "").strip()
-        conta_low = conta.lower()
-        coluna = (row.get("coluna") or "").upper()
-        valor = float(row.get("valor") or 0.0)
-
-        if cod_conta == "RREO2TotalDespesasIntra" or not conta:
-            continue
-
-        if ("intra-orçamentárias" in conta_low or "intra-orcamentarias" in conta_low) and "exceto" not in conta_low:
-            in_intra_by_col[coluna] = True
-            continue
-
-        if in_intra_by_col.get(coluna):
-            continue
-
-        if conta_low.startswith("total") or "reserva de contingência" in conta_low or "reserva de contingencia" in conta_low:
-            continue
-
-        if "despesas (exceto intra-orçamentárias)" in conta_low or "despesas (exceto intra-orcamentarias)" in conta_low:
-            if "DESPESAS EMPENHADAS" in coluna and ("ATÉ O BIMESTRE" in coluna or "ATE O BIMESTRE" in coluna):
-                control_total_emp = valor
-            continue
-
-        if conta_low in MOG_FUNCTIONS:
-            cod_func, desc_func = MOG_FUNCTIONS[conta_low]
-            current_func_by_col[coluna] = (cod_func, desc_func)
-            if cod_func not in by_func:
-                by_func[cod_func] = {**_new_anexo02_bucket(), "cod_func": cod_func, "desc_func": desc_func}
-            if valor > 0:
-                _accumulate_anexo02_col(by_func[cod_func], coluna, valor)
-            continue
-
-        if coluna in current_func_by_col:
-            cod_func, desc_func = current_func_by_col[coluna]
-            cod_sub, desc_sub = split_code_desc(conta)
-            sub_key = (cod_func, conta_low)
-            if sub_key not in by_subfunc:
-                by_subfunc[sub_key] = {
-                    **_new_anexo02_bucket(),
-                    "cod_func": cod_func,
-                    "desc_func": desc_func,
-                    "cod_sub": cod_sub,
-                    "desc_sub": desc_sub,
-                }
-            if valor > 0:
-                _accumulate_anexo02_col(by_subfunc[sub_key], coluna, valor)
-
-    func_records: list[dict[str, Any]] = []
-    for cod_func in sorted(by_func.keys()):
-        vals = by_func[cod_func]
-        if vals["dotacao_atualizada"] == 0 and vals["empenhado"] == 0:
-            continue
-        func_records.append(
-            _build_anexo02_record(
-                vals, ano, esfera, uf, municipio, orgao_padrao, cod_ente,
-                vals["cod_func"], vals["desc_func"], "NA", "NA", fonte_url,
-            )
+def query_siop_sparql(sparql_query: str, timeout: int = 45) -> tuple[list[dict[str, str]], str]:
+    """Executa consulta SPARQL via POST no endpoint oficial do SIOP com resposta CSV."""
+    try:
+        resp = requests.post(
+            SIOP_SPARQL_URL,
+            data={"query": sparql_query},
+            headers={**HEADERS, "Accept": "text/csv"},
+            timeout=timeout,
         )
-
-    subfunc_records: list[dict[str, Any]] = []
-    for sub_key in sorted(by_subfunc.keys()):
-        vals = by_subfunc[sub_key]
-        if vals["dotacao_atualizada"] == 0 and vals["empenhado"] == 0:
-            continue
-        subfunc_records.append(
-            _build_anexo02_record(
-                vals, ano, esfera, uf, municipio, orgao_padrao, cod_ente,
-                vals["cod_func"], vals["desc_func"], vals["cod_sub"], vals["desc_sub"], fonte_url,
-            )
-        )
-
-    return func_records, subfunc_records, round(control_total_emp, 2)
+        if resp.status_code == 200:
+            reader = csv.DictReader(io.StringIO(resp.text))
+            return list(reader), "ok"
+        return [], f"http_{resp.status_code}"
+    except requests.RequestException as exc:
+        return [], f"erro_{type(exc).__name__}"
 
 
-def collect_siconfi_historical(
+def _build_siop_resumo_query(ano: int) -> str:
+    return f"""
+PREFIX loa: <http://vocab.e.gov.br/2013/09/loa#>
+SELECT
+  (SUM(COALESCE(?ploaRaw, 0)) AS ?sPloa)
+  (SUM(COALESCE(?autoRaw, 0)) AS ?sAuto)
+  (SUM(COALESCE(?iniRaw, 0)) AS ?sIni)
+  (SUM(COALESCE(?atuRaw, 0)) AS ?sAtu)
+  (SUM(COALESCE(?empRaw, 0)) AS ?sEmp)
+  (SUM(COALESCE(?liqRaw, 0)) AS ?sLiq)
+  (SUM(COALESCE(?pagRaw, 0)) AS ?sPag)
+WHERE {{
+  GRAPH <http://orcamento.dados.gov.br/{ano}/> {{
+    ?i a loa:ItemDespesa .
+    OPTIONAL {{ ?i loa:valorProjetoLei ?ploaRaw . }}
+    OPTIONAL {{ ?i loa:valorAutorizado ?autoRaw . }}
+    OPTIONAL {{ ?i loa:valorDotacaoInicial ?iniRaw . }}
+    OPTIONAL {{ ?i loa:valorLeiMaisCredito ?atuRaw . }}
+    OPTIONAL {{ ?i loa:valorEmpenhado ?empRaw . }}
+    OPTIONAL {{ ?i loa:valorLiquidado ?liqRaw . }}
+    OPTIONAL {{ ?i loa:valorPago ?pagRaw . }}
+  }}
+}}
+"""
+
+
+def _build_siop_funcao_subfuncao_query(ano: int) -> str:
+    return f"""
+PREFIX loa: <http://vocab.e.gov.br/2013/09/loa#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+SELECT ?fnCod ?fnLabel ?sfCod ?sfLabel
+  (SUM(COALESCE(?ploaRaw, 0)) AS ?sPloa)
+  (SUM(COALESCE(?iniRaw, 0)) AS ?sIni)
+  (SUM(COALESCE(?atuRaw, 0)) AS ?sAtu)
+  (SUM(COALESCE(?empRaw, 0)) AS ?sEmp)
+  (SUM(COALESCE(?liqRaw, 0)) AS ?sLiq)
+  (SUM(COALESCE(?pagRaw, 0)) AS ?sPag)
+WHERE {{
+  GRAPH <http://orcamento.dados.gov.br/{ano}/> {{
+    ?i a loa:ItemDespesa ;
+       loa:temFuncao ?fn ;
+       loa:temSubfuncao ?sf .
+    ?fn loa:codigo ?fnCod ; rdfs:label ?fnLabel .
+    ?sf loa:codigo ?sfCod ; rdfs:label ?sfLabel .
+    OPTIONAL {{ ?i loa:valorProjetoLei ?ploaRaw . }}
+    OPTIONAL {{ ?i loa:valorDotacaoInicial ?iniRaw . }}
+    OPTIONAL {{ ?i loa:valorLeiMaisCredito ?atuRaw . }}
+    OPTIONAL {{ ?i loa:valorEmpenhado ?empRaw . }}
+    OPTIONAL {{ ?i loa:valorLiquidado ?liqRaw . }}
+    OPTIONAL {{ ?i loa:valorPago ?pagRaw . }}
+  }}
+}}
+GROUP BY ?fnCod ?fnLabel ?sfCod ?sfLabel
+"""
+
+
+def _build_siop_detalhamento_query(ano: int) -> str:
+    return f"""
+PREFIX loa: <http://vocab.e.gov.br/2013/09/loa#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+SELECT ?orgCod ?orgLabel ?uoCod ?uoLabel ?acCod ?acLabel
+       ?fnCod ?fnLabel ?sfCod ?sfLabel ?rpCod ?gndCod ?gndLabel
+  (SUM(COALESCE(?ploaRaw, 0)) AS ?sPloa)
+  (SUM(COALESCE(?iniRaw, 0)) AS ?sIni)
+  (SUM(COALESCE(?atuRaw, 0)) AS ?sAtu)
+  (SUM(COALESCE(?empRaw, 0)) AS ?sEmp)
+  (SUM(COALESCE(?liqRaw, 0)) AS ?sLiq)
+  (SUM(COALESCE(?pagRaw, 0)) AS ?sPag)
+WHERE {{
+  GRAPH <http://orcamento.dados.gov.br/{ano}/> {{
+    ?i a loa:ItemDespesa ;
+       loa:temUnidadeOrcamentaria ?uo ;
+       loa:temAcao ?ac ;
+       loa:temFuncao ?fn ;
+       loa:temSubfuncao ?sf .
+    ?uo loa:codigo ?uoCod ; rdfs:label ?uoLabel .
+    OPTIONAL {{ ?uo loa:temOrgao ?org . ?org loa:codigo ?orgCod ; rdfs:label ?orgLabel . }}
+    ?ac loa:codigo ?acCod ; rdfs:label ?acLabel .
+    ?fn loa:codigo ?fnCod ; rdfs:label ?fnLabel .
+    ?sf loa:codigo ?sfCod ; rdfs:label ?sfLabel .
+    OPTIONAL {{ ?i loa:temResultadoPrimario ?rp . ?rp loa:codigo ?rpCod . }}
+    OPTIONAL {{ ?i loa:temGrupoNaturezaDespesa ?gnd . ?gnd loa:codigo ?gndCod ; rdfs:label ?gndLabel . }}
+    OPTIONAL {{ ?i loa:valorProjetoLei ?ploaRaw . }}
+    OPTIONAL {{ ?i loa:valorDotacaoInicial ?iniRaw . }}
+    OPTIONAL {{ ?i loa:valorLeiMaisCredito ?atuRaw . }}
+    OPTIONAL {{ ?i loa:valorEmpenhado ?empRaw . }}
+    OPTIONAL {{ ?i loa:valorLiquidado ?liqRaw . }}
+    OPTIONAL {{ ?i loa:valorPago ?pagRaw . }}
+  }}
+}}
+GROUP BY ?orgCod ?orgLabel ?uoCod ?uoLabel ?acCod ?acLabel ?fnCod ?fnLabel ?sfCod ?sfLabel ?rpCod ?gndCod ?gndLabel
+ORDER BY DESC(?sAtu)
+LIMIT 100
+"""
+
+
+def collect_siop_federal(
     existing_data: dict[str, Any] | None,
-) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]], dict[str, str], dict[str, float]]:
-    """Coleta série histórica 2020–atual (Anexo 01 + Anexo 02 Funções e Subfunções) sem dupla contagem."""
-    all_balancos: list[dict[str, Any]] = []
-    all_func_records: list[dict[str, Any]] = []
-    all_subfunc_records: list[dict[str, Any]] = []
+) -> tuple[
+    list[dict[str, Any]],
+    list[dict[str, Any]],
+    list[dict[str, Any]],
+    list[dict[str, Any]],
+    dict[str, str],
+]:
+    """
+    Coleta a série histórica 2020–atual do Orçamento Federal Brasileiro via SIOP SPARQL:
+    1) resumo_anual
+    2) funcoes e subfuncoes (a partir de funcao_subfuncao, sem dupla contagem)
+    3) orcamento (detalhamento_siop top 100 por dotação atualizada por ano)
+    """
+    resumo_anual: list[dict[str, Any]] = []
+    funcoes: list[dict[str, Any]] = []
+    subfuncoes: list[dict[str, Any]] = []
+    detalhamento: list[dict[str, Any]] = []
     status_log: dict[str, str] = {}
-    control_totals: dict[str, float] = {}
 
-    def _collect_entity(id_ente: int, yr: int, esfera: str, uf: str, municipio: str, orgao: str) -> None:
-        items_a1, _, url_a1 = fetch_siconfi_rreo(id_ente, yr, periodo=6, no_anexo="RREO-Anexo 01")
-        if items_a1:
-            bal = parse_siconfi_anexo01(items_a1, yr, esfera, uf, municipio, orgao, cod_ente=str(id_ente), fonte_url=url_a1)
-            if bal:
-                all_balancos.append(bal)
+    for ano in YEARS:
+        # Query 1: resumo_anual
+        rows_res, st_res = query_siop_sparql(_build_siop_resumo_query(ano))
+        status_log[f"siop_resumo_{ano}"] = st_res
+        if st_res == "ok" and rows_res:
+            row = rows_res[0]
+            s_ploa = to_float(row.get("sPloa"))
+            s_auto = to_float(row.get("sAuto"))
+            s_ini = to_float(row.get("sIni"))
+            s_atu = to_float(row.get("sAtu"))
+            s_emp = to_float(row.get("sEmp"))
+            s_liq = to_float(row.get("sLiq"))
+            s_pag = to_float(row.get("sPag"))
+            if any(v > 0 for v in (s_ploa, s_auto, s_ini, s_atu, s_emp, s_liq, s_pag)):
+                resumo_anual.append({
+                    "ano": ano,
+                    "esfera": "Federal",
+                    "ploa": round(s_ploa, 2),
+                    "autorizado": round(s_auto, 2),
+                    "dotacao_inicial": round(s_ini, 2),
+                    "dotacao_atualizada": round(s_atu, 2),
+                    "empenhado": round(s_emp, 2),
+                    "liquidado": round(s_liq, 2),
+                    "pago": round(s_pag, 2),
+                    "fonte": SIOP_FONTE,
+                    "fonte_url": SIOP_SPARQL_URL,
+                })
 
-        items_a2, _, url_a2 = fetch_siconfi_rreo(id_ente, yr, periodo=6, no_anexo="RREO-Anexo 02")
-        if items_a2:
-            funcs, subfuncs, ctrl = parse_siconfi_anexo02(
-                items_a2, yr, esfera, uf, municipio, orgao, cod_ente=str(id_ente), fonte_url=url_a2
+        # Query 2: funcao_subfuncao -> funcoes (agregado sem dupla contagem) + subfuncoes
+        rows_fs, st_fs = query_siop_sparql(_build_siop_funcao_subfuncao_query(ano))
+        status_log[f"siop_funcao_subfuncao_{ano}"] = st_fs
+        if st_fs == "ok" and rows_fs:
+            func_agg: dict[tuple[str, str], dict[str, float]] = defaultdict(
+                lambda: {"ploa": 0.0, "ini": 0.0, "atu": 0.0, "emp": 0.0, "liq": 0.0, "pag": 0.0}
             )
-            all_func_records.extend(funcs)
-            all_subfunc_records.extend(subfuncs)
-            if ctrl > 0:
-                control_totals[f"{esfera}_{uf}_{yr}"] = ctrl
+            for row in rows_fs:
+                fn_cod = (row.get("fnCod") or "NA").strip()
+                fn_label = (row.get("fnLabel") or "NA").strip()
+                sf_cod = (row.get("sfCod") or "NA").strip()
+                sf_label = (row.get("sfLabel") or "NA").strip()
+                ploa = to_float(row.get("sPloa"))
+                ini = to_float(row.get("sIni"))
+                atu = to_float(row.get("sAtu"))
+                emp = to_float(row.get("sEmp"))
+                liq = to_float(row.get("sLiq"))
+                pag = to_float(row.get("sPag"))
 
-    # União para todos os anos 2020..YEAR
-    for yr in YEARS:
-        _collect_entity(1, yr, "Federal", "BR", "Nacional", "União — Orçamento Geral")
-    status_log["siconfi_federal_2020_atual"] = f"ok ({len(all_func_records)} funções, {len(all_subfunc_records)} subfunções)"
+                if atu == 0 and emp == 0 and ini == 0:
+                    continue
 
-    # Estados e Capitais (anos recentes + série histórica para DF, SP, BA)
-    for info in UFS_CAPITAIS[:6]:
-        target_years = YEARS if info["uf"] in {"DF", "SP", "BA"} else [YEAR - 1, YEAR]
-        for yr in target_years:
-            _collect_entity(info["ibge_uf"], yr, "Estadual", info["uf"], info["capital"], f"Governo do Estado ({info['uf']})")
-            if info["uf"] != "DF":
-                _collect_entity(info["ibge_mun"], yr, "Municipal", info["uf"], info["capital"], f"Prefeitura de {info['capital']}")
-        time.sleep(0.15)
+                subfuncoes.append({
+                    "ano": ano,
+                    "esfera": "Federal",
+                    "codigo_funcao": fn_cod,
+                    "descricao_funcao": fn_label,
+                    "codigo_subfuncao": sf_cod,
+                    "descricao_subfuncao": sf_label,
+                    "tematica": classify_theme(fn_label, sf_label),
+                    "ploa": round(ploa, 2),
+                    "dotacao_inicial": round(ini, 2),
+                    "dotacao_atualizada": round(atu, 2),
+                    "empenhado": round(emp, 2),
+                    "liquidado": round(liq, 2),
+                    "pago": round(pag, 2),
+                    "fonte": SIOP_FONTE,
+                    "fonte_url": SIOP_SPARQL_URL,
+                })
 
-    # Fallback apenas se a API SICONFI falhar completamente
-    if not all_balancos and existing_data and existing_data.get("balanco_entes"):
-        all_balancos = existing_data["balanco_entes"]
-    if not all_func_records and existing_data and existing_data.get("orcamento"):
-        all_func_records = existing_data["orcamento"]
-        status_log["siconfi_fallback"] = "usando_snapshot_anterior"
-    if not all_subfunc_records and existing_data and existing_data.get("subfuncoes"):
-        all_subfunc_records = existing_data["subfuncoes"]
+                bucket = func_agg[(fn_cod, fn_label)]
+                bucket["ploa"] += ploa
+                bucket["ini"] += ini
+                bucket["atu"] += atu
+                bucket["emp"] += emp
+                bucket["liq"] += liq
+                bucket["pag"] += pag
 
-    status_log["siconfi_total"] = f"ok ({len(all_balancos)} balanços, {len(all_func_records)} funções, {len(all_subfunc_records)} subfunções)"
-    return all_balancos, all_func_records, all_subfunc_records, status_log, control_totals
+            for (fn_cod, fn_label), vals in sorted(func_agg.items(), key=lambda x: x[0][0]):
+                funcoes.append({
+                    "ano": ano,
+                    "esfera": "Federal",
+                    "codigo_funcao": fn_cod,
+                    "descricao_funcao": fn_label,
+                    "tematica": classify_theme(fn_label),
+                    "ploa": round(vals["ploa"], 2),
+                    "dotacao_inicial": round(vals["ini"], 2),
+                    "dotacao_atualizada": round(vals["atu"], 2),
+                    "empenhado": round(vals["emp"], 2),
+                    "liquidado": round(vals["liq"], 2),
+                    "pago": round(vals["pag"], 2),
+                    "fonte": SIOP_FONTE,
+                    "fonte_url": SIOP_SPARQL_URL,
+                })
+
+        # Query 3: detalhamento_siop
+        rows_det, st_det = query_siop_sparql(_build_siop_detalhamento_query(ano))
+        status_log[f"siop_detalhamento_{ano}"] = st_det
+        if st_det == "ok" and rows_det:
+            for row in rows_det:
+                org_cod = (row.get("orgCod") or "NA").strip()
+                org_label = (row.get("orgLabel") or "União — Órgão Federal").strip()
+                uo_cod = (row.get("uoCod") or "NA").strip()
+                uo_label = (row.get("uoLabel") or "NA").strip()
+                ac_cod = (row.get("acCod") or "NA").strip()
+                ac_label = (row.get("acLabel") or "NA").strip()
+                fn_cod = (row.get("fnCod") or "NA").strip()
+                fn_label = (row.get("fnLabel") or "NA").strip()
+                sf_cod = (row.get("sfCod") or "NA").strip()
+                sf_label = (row.get("sfLabel") or "NA").strip()
+                rp_cod = (row.get("rpCod") or "NA").strip()
+                gnd_cod = (row.get("gndCod") or "NA").strip()
+                gnd_label = (row.get("gndLabel") or "NA").strip()
+
+                ploa = to_float(row.get("sPloa"))
+                ini = to_float(row.get("sIni"))
+                atu = to_float(row.get("sAtu"))
+                emp = to_float(row.get("sEmp"))
+                liq = to_float(row.get("sLiq"))
+                pag = to_float(row.get("sPag"))
+
+                detalhamento.append({
+                    "ano": ano,
+                    "esfera": "Federal",
+                    "codigo_orgao": org_cod,
+                    "descricao_orgao": org_label,
+                    "codigo_uo": uo_cod,
+                    "descricao_uo": uo_label,
+                    "codigo_acao": ac_cod,
+                    "descricao_acao": ac_label,
+                    "codigo_funcao": fn_cod,
+                    "descricao_funcao": fn_label,
+                    "codigo_subfuncao": sf_cod,
+                    "descricao_subfuncao": sf_label,
+                    "codigo_rp": rp_cod,
+                    "descricao_rp": map_rp_description(rp_cod),
+                    "codigo_gnd": gnd_cod,
+                    "descricao_gnd": gnd_label,
+                    "orgao": f"{org_cod} - {org_label}" if org_cod != "NA" else org_label,
+                    "unidade_orcamentaria": f"{uo_cod} - {uo_label}" if uo_cod != "NA" else uo_label,
+                    "acao": f"{ac_cod} - {ac_label}" if ac_cod != "NA" else ac_label,
+                    "tematica": classify_theme(fn_label, sf_label, ac_label, org_label),
+                    "ploa": round(ploa, 2),
+                    "dotacao_inicial": round(ini, 2),
+                    "dotacao_atualizada": round(atu, 2),
+                    "empenhado": round(emp, 2),
+                    "liquidado": round(liq, 2),
+                    "pago": round(pag, 2),
+                    "fonte": SIOP_FONTE,
+                    "fonte_url": SIOP_SPARQL_URL,
+                })
+
+        time.sleep(0.2)
+
+    # Fallback se o endpoint SIOP falhar completamente
+    if not resumo_anual and existing_data and existing_data.get("resumo_anual"):
+        resumo_anual = existing_data["resumo_anual"]
+        status_log["siop_resumo_fallback"] = "usando_snapshot_anterior"
+    if not funcoes and existing_data and existing_data.get("funcoes"):
+        funcoes = existing_data["funcoes"]
+        status_log["siop_funcoes_fallback"] = "usando_snapshot_anterior"
+    if not subfuncoes and existing_data and existing_data.get("subfuncoes"):
+        subfuncoes = existing_data["subfuncoes"]
+        status_log["siop_subfuncoes_fallback"] = "usando_snapshot_anterior"
+    if not detalhamento and existing_data and existing_data.get("orcamento"):
+        detalhamento = [r for r in existing_data["orcamento"] if r.get("esfera") == "Federal"]
+        status_log["siop_detalhamento_fallback"] = "usando_snapshot_anterior"
+
+    status_log["siop_total"] = (
+        f"ok ({len(resumo_anual)} anos, {len(funcoes)} funções, "
+        f"{len(subfuncoes)} subfunções, {len(detalhamento)} detalhamentos)"
+    )
+    return resumo_anual, funcoes, subfuncoes, detalhamento, status_log
 
 
-def collect_pncp_and_instruments(existing_data: dict[str, Any] | None) -> tuple[list[dict[str, Any]], dict[str, str]]:
-    """Coleta contratações do PNCP e preserva histórico 2020–atual de contratos, convênios, diárias e consultorias."""
+def collect_pncp_federal(existing_data: dict[str, Any] | None) -> tuple[list[dict[str, Any]], dict[str, str]]:
+    """Coleta contratações federais (esferaId == 'F') no PNCP alinhadas aos parâmetros do SIOP."""
     url = "https://pncp.gov.br/api/consulta/v1/contratacoes/publicacao"
     end_date = NOW_BRT
     start_date = end_date - dt.timedelta(days=5)
@@ -495,13 +485,15 @@ def collect_pncp_and_instruments(existing_data: dict[str, Any] | None) -> tuple[
             },
             timeout=35,
         )
-        status_log[f"pncp_mod_{mod_cod}"] = status
+        status_log[f"pncp_federal_mod_{mod_cod}"] = status
         if status == "ok" and isinstance(data, dict):
             for item in data.get("data", []):
                 orgao_ent = item.get("orgaoEntidade") or {}
+                esfera_id = (orgao_ent.get("esferaId") or "").upper()
+                if esfera_id != "F":
+                    continue
+
                 unidade = item.get("unidadeOrgao") or {}
-                esfera_id = (orgao_ent.get("esferaId") or "M").upper()
-                esfera_map = {"F": "Federal", "E": "Estadual", "M": "Municipal", "D": "Estadual"}
                 valor_est = float(item.get("valorTotalEstimado") or 0.0)
                 valor_hom = float(item.get("valorTotalHomologado") or valor_est)
                 cnpj_orgao = orgao_ent.get("cnpj") or ""
@@ -509,11 +501,21 @@ def collect_pncp_and_instruments(existing_data: dict[str, Any] | None) -> tuple[
                 seq_compra = item.get("sequencialCompra") or 1
                 objeto = (item.get("objetoCompra") or "Objeto não especificado")[:220]
                 modalidade = item.get("modalidadeNome") or mod_nome
-                orgao_nome = orgao_ent.get("razaoSocial") or "Órgão Público"
+                orgao_nome = orgao_ent.get("razaoSocial") or "Órgão Federal"
+                cod_orgao = str(orgao_ent.get("codigoOrgao") or cnpj_orgao or "NA")
+
                 contracts.append({
                     "id_pncp": item.get("numeroControlePNCP") or f"{cnpj_orgao}-{ano_compra}-{seq_compra}",
                     "ano": ano_compra,
-                    "esfera": esfera_map.get(esfera_id, "Municipal"),
+                    "esfera": "Federal",
+                    "codigo_orgao": cod_orgao,
+                    "descricao_orgao": orgao_nome,
+                    "codigo_uo": "NA",
+                    "codigo_acao": "NA",
+                    "codigo_funcao": "NA",
+                    "codigo_subfuncao": "NA",
+                    "codigo_rp": "NA",
+                    "codigo_gnd": "NA",
                     "uf": unidade.get("ufSigla") or "DF",
                     "municipio": unidade.get("municipioNome") or "Brasília",
                     "orgao": orgao_nome,
@@ -527,27 +529,40 @@ def collect_pncp_and_instruments(existing_data: dict[str, Any] | None) -> tuple[
                     "valor_contratado": round(valor_hom, 2),
                     "data_publicacao": (item.get("dataPublicacaoPncp") or TODAY)[:10],
                     "link_oficial": f"https://pncp.gov.br/app/editais/{cnpj_orgao}/{ano_compra}/{seq_compra}",
-                    "fonte": "PNCP — Portal Nacional de Contratações Públicas",
+                    "fonte": "PNCP — Portal Nacional de Contratações Públicas (Esfera Federal)",
                 })
         time.sleep(0.2)
 
-    # Mescla com registros históricos (2020–atual), convênios, diárias e consultorias já catalogados
+    # Mescla com registros federais históricos já catalogados
     if existing_data and existing_data.get("contratacoes"):
         seen_ids = {c["id_pncp"] for c in contracts}
         for old_c in existing_data["contratacoes"]:
+            if old_c.get("esfera") != "Federal":
+                continue
             if old_c.get("id_pncp") not in seen_ids:
-                contracts.append(old_c)
+                contracts.append({
+                    **old_c,
+                    "codigo_orgao": old_c.get("codigo_orgao", "NA"),
+                    "descricao_orgao": old_c.get("descricao_orgao", old_c.get("orgao", "Órgão Federal")),
+                    "codigo_uo": old_c.get("codigo_uo", "NA"),
+                    "codigo_acao": old_c.get("codigo_acao", "NA"),
+                    "codigo_funcao": old_c.get("codigo_funcao", "NA"),
+                    "codigo_subfuncao": old_c.get("codigo_subfuncao", "NA"),
+                    "codigo_rp": old_c.get("codigo_rp", "NA"),
+                    "codigo_gnd": old_c.get("codigo_gnd", "NA"),
+                })
 
     return contracts, status_log
 
 
 def collect_emendas(existing_data: dict[str, Any] | None) -> tuple[list[dict[str, Any]], dict[str, str]]:
+    """Coleta emendas parlamentares federais alinhadas aos parâmetros do SIOP (RP6–RP9, Função, Subfunção)."""
     api_key = os.environ.get("PORTAL_TRANSPARENCIA_API_KEY", "").strip()
     status_log: dict[str, str] = {}
 
     if api_key:
         url = "https://api.portaldatransparencia.gov.br/api-de-dados/emendas"
-        all_emendas = []
+        all_emendas: list[dict[str, Any]] = []
         for yr in YEARS:
             data, status = safe_get_json(
                 url,
@@ -557,20 +572,28 @@ def collect_emendas(existing_data: dict[str, Any] | None) -> tuple[list[dict[str
             )
             if status == "ok" and isinstance(data, list):
                 for row in data[:25]:
-                    emp = float(str(row.get("valorEmpenhado") or "0").replace(".", "").replace(",", "."))
-                    liq = float(str(row.get("valorLiquidado") or "0").replace(".", "").replace(",", "."))
-                    pag = float(str(row.get("valorPago") or "0").replace(".", "").replace(",", "."))
-                    func = row.get("funcao") or "Administração / Políticas Públicas"
-                    subf = row.get("subfuncao") or "Geral"
+                    emp = to_float(row.get("valorEmpenhado"))
+                    liq = to_float(row.get("valorLiquidado"))
+                    pag = to_float(row.get("valorPago"))
+                    raw_func = row.get("funcao") or "Administração"
+                    raw_subf = row.get("subfuncao") or "Geral"
+                    cod_func, desc_func = split_code_desc(raw_func)
+                    cod_subf, desc_subf = split_code_desc(raw_subf)
+                    tipo_emenda = row.get("tipoEmenda") or "Emenda Individual"
+                    cod_rp = infer_rp_code_from_tipo(tipo_emenda)
+
                     all_emendas.append({
                         "ano": yr,
+                        "esfera": "Federal",
                         "codigo": row.get("codigoEmenda") or f"{yr}-S/N",
-                        "tipo": row.get("tipoEmenda") or "Emenda Individual (RP6)",
-                        "uf": (row.get("localidadeDoGasto") or "DF")[:2].upper(),
-                        "municipio": row.get("localidadeDoGasto") or "Aplicação Nacional",
-                        "funcao": func,
-                        "subfuncao": subf,
-                        "tematica": classify_theme(func, subf),
+                        "codigo_rp": cod_rp,
+                        "descricao_rp": map_rp_description(cod_rp),
+                        "codigo_funcao": cod_func,
+                        "descricao_funcao": desc_func,
+                        "codigo_subfuncao": cod_subf,
+                        "descricao_subfuncao": desc_subf,
+                        "localidade": row.get("localidadeDoGasto") or "Aplicação Nacional",
+                        "tematica": classify_theme(desc_func, desc_subf),
                         "empenhado": round(emp, 2),
                         "liquidado": round(liq, 2),
                         "pago": round(pag, 2),
@@ -582,8 +605,153 @@ def collect_emendas(existing_data: dict[str, Any] | None) -> tuple[list[dict[str
 
     status_log["portal_transparencia_emendas"] = "sem_chave_usando_snapshot_2020_atual"
     if existing_data and existing_data.get("emendas"):
-        return existing_data["emendas"], status_log
+        normalized: list[dict[str, Any]] = []
+        for row in existing_data["emendas"]:
+            cod_rp = row.get("codigo_rp") or infer_rp_code_from_tipo(row.get("tipo", ""))
+            cod_func, desc_func = split_code_desc(row.get("descricao_funcao") or row.get("funcao") or "")
+            cod_subf, desc_subf = split_code_desc(row.get("descricao_subfuncao") or row.get("subfuncao") or "")
+            normalized.append({
+                "ano": int(row.get("ano") or YEAR),
+                "esfera": "Federal",
+                "codigo": row.get("codigo") or "S/N",
+                "codigo_rp": cod_rp,
+                "descricao_rp": row.get("descricao_rp") or map_rp_description(cod_rp),
+                "codigo_funcao": row.get("codigo_funcao") or cod_func,
+                "descricao_funcao": desc_func,
+                "codigo_subfuncao": row.get("codigo_subfuncao") or cod_subf,
+                "descricao_subfuncao": desc_subf,
+                "localidade": row.get("localidade") or row.get("municipio") or "Aplicação Nacional",
+                "tematica": row.get("tematica") or classify_theme(desc_func, desc_subf),
+                "empenhado": round(to_float(row.get("empenhado")), 2),
+                "liquidado": round(to_float(row.get("liquidado")), 2),
+                "pago": round(to_float(row.get("pago")), 2),
+                "fonte": row.get("fonte") or "Portal da Transparência (CGU)",
+            })
+        return normalized, status_log
     return [], status_log
+
+
+def fetch_siconfi_rreo_uniao(exercicio: int) -> tuple[list[dict[str, Any]], str]:
+    """Consulta o RREO Anexo 01 da União (id_ente=1) no SICONFI apenas para auditoria externa."""
+    base_url = "https://apidatalake.tesouro.gov.br/ords/siconfi/tt/rreo"
+    periodos = [6] if exercicio < YEAR else [6, 5, 4, 3, 2, 1]
+    for per in periodos:
+        params = {
+            "an_exercicio": exercicio,
+            "nr_periodo": per,
+            "co_tipo_demonstrativo": "RREO",
+            "no_anexo": "RREO-Anexo 01",
+            "id_ente": 1,
+        }
+        data, status = safe_get_json(base_url, params=params, timeout=18)
+        if status == "ok" and isinstance(data, dict) and data.get("items"):
+            return data["items"], f"{base_url}?{urlencode(params)}"
+        time.sleep(0.15)
+    return [], ""
+
+
+def parse_siconfi_uniao_anexo01(items: list[dict[str, Any]]) -> dict[str, float] | None:
+    """Extrai os totais de despesa da União no RREO Anexo 01 do SICONFI."""
+    if not items:
+        return None
+    totals = {
+        "dotacao_inicial": 0.0,
+        "dotacao_atualizada": 0.0,
+        "empenhado": 0.0,
+        "liquidado": 0.0,
+        "pago": 0.0,
+    }
+    for row in items:
+        cod_conta = (row.get("cod_conta") or "").strip()
+        conta_low = (row.get("conta") or "").strip().lower()
+        coluna = (row.get("coluna") or "").upper()
+        valor = to_float(row.get("valor"))
+        if cod_conta == "DespesasExcetoIntraOrcamentarias" or conta_low.startswith("despesas (exceto intra"):
+            if "DOTAÇÃO INICIAL" in coluna or "DOTACAO INICIAL" in coluna:
+                totals["dotacao_inicial"] = valor
+            elif "DOTAÇÃO ATUALIZADA" in coluna or "DOTACAO ATUALIZADA" in coluna:
+                totals["dotacao_atualizada"] = valor
+            elif "DESPESAS EMPENHADAS" in coluna and ("ATÉ O BIMESTRE" in coluna or "ATE O BIMESTRE" in coluna):
+                totals["empenhado"] = valor
+            elif "DESPESAS LIQUIDADAS" in coluna and ("ATÉ O BIMESTRE" in coluna or "ATE O BIMESTRE" in coluna):
+                totals["liquidado"] = valor
+            elif "DESPESAS PAGAS" in coluna and ("ATÉ O BIMESTRE" in coluna or "ATE O BIMESTRE" in coluna):
+                totals["pago"] = valor
+    if all(v == 0.0 for v in totals.values()):
+        return None
+    return {k: round(v, 2) for k, v in totals.items()}
+
+
+def audit_cross_sources(
+    resumo_anual: list[dict[str, Any]],
+    funcoes: list[dict[str, Any]],
+    subfuncoes: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """
+    Auditoria cruzada automática (100% Federal):
+    1) Consistência interna SIOP (resumo_anual vs. soma das funções vs. soma das subfunções).
+    2) Comparação externa SIOP × SICONFI União (id_ente=1, RREO Anexo 01).
+    """
+    internal_siop_checks: list[dict[str, Any]] = []
+    for res in resumo_anual:
+        yr = int(res.get("ano") or 0)
+        res_emp = to_float(res.get("empenhado"))
+        soma_func = sum(to_float(f.get("empenhado")) for f in funcoes if int(f.get("ano") or 0) == yr)
+        soma_subf = sum(to_float(s.get("empenhado")) for s in subfuncoes if int(s.get("ano") or 0) == yr)
+        diff_func_pct = round(((soma_func - res_emp) / res_emp) * 100, 2) if res_emp > 0 else 0.0
+        diff_subf_pct = round(((soma_subf - soma_func) / soma_func) * 100, 2) if soma_func > 0 else 0.0
+        internal_siop_checks.append({
+            "ano": yr,
+            "resumo_empenhado": round(res_emp, 2),
+            "soma_funcoes_empenhado": round(soma_func, 2),
+            "soma_subfuncoes_empenhado": round(soma_subf, 2),
+            "divergencia_funcao_pct": diff_func_pct,
+            "divergencia_subfuncao_pct": diff_subf_pct,
+            "status": "consistente" if abs(diff_func_pct) <= 1.0 and abs(diff_subf_pct) <= 0.5 else "atencao",
+        })
+
+    # Comparação externa SIOP × SICONFI União (RREO Anexo 01)
+    target_year = YEAR - 1
+    siop_ref = next((r for r in resumo_anual if int(r.get("ano") or 0) == target_year), None)
+    if not siop_ref and resumo_anual:
+        siop_ref = resumo_anual[-1]
+        target_year = int(siop_ref.get("ano") or YEAR - 1)
+
+    comparacao_siop_siconfi: dict[str, Any] = {
+        "fonte_primaria": SIOP_FONTE,
+        "fonte_auditoria_externa": "SICONFI / Tesouro Nacional (União id_ente=1, RREO Anexo 01)",
+        "exercicio_comparado": target_year,
+        "status": "indisponivel",
+    }
+
+    items_a1, url_a1 = fetch_siconfi_rreo_uniao(target_year)
+    siconfi_totals = parse_siconfi_uniao_anexo01(items_a1)
+    if siconfi_totals and siop_ref:
+        siop_emp = to_float(siop_ref.get("empenhado"))
+        siconfi_emp = siconfi_totals["empenhado"]
+        diff_emp = round(((siconfi_emp - siop_emp) / siop_emp) * 100, 2) if siop_emp > 0 else None
+        comparacao_siop_siconfi = {
+            "fonte_primaria": SIOP_FONTE,
+            "fonte_auditoria_externa": "SICONFI / Tesouro Nacional (União id_ente=1, RREO Anexo 01)",
+            "fonte_auditoria_url": url_a1,
+            "exercicio_comparado": target_year,
+            "siop_dotacao_atualizada": to_float(siop_ref.get("dotacao_atualizada")),
+            "siconfi_dotacao_atualizada": siconfi_totals["dotacao_atualizada"],
+            "siop_empenhado": round(siop_emp, 2),
+            "siconfi_empenhado": round(siconfi_emp, 2),
+            "siop_liquidado": to_float(siop_ref.get("liquidado")),
+            "siconfi_liquidado": siconfi_totals["liquidado"],
+            "siop_pago": to_float(siop_ref.get("pago")),
+            "siconfi_pago": siconfi_totals["pago"],
+            "diferenca_empenhado_pct": diff_emp,
+            "status": "ok",
+        }
+
+    return {
+        "auditado_em": NOW_ISO,
+        "consistencia_interna_siop": internal_siop_checks,
+        "comparacao_siop_siconfi": comparacao_siop_siconfi,
+    }
 
 
 def run_cross_analysis(
@@ -591,76 +759,122 @@ def run_cross_analysis(
     contratacoes: list[dict[str, Any]],
     emendas: list[dict[str, Any]],
 ) -> list[dict[str, Any]]:
+    """Motor de análises cruzadas 100% Federal e alinhado ao padrão SIOP."""
     achados: list[dict[str, Any]] = []
 
     for row in orcamento:
-        emp = row.get("empenhado", 0.0)
-        liq = row.get("liquidado", 0.0)
-        dot_ini = row.get("dotacao_inicial", 0.0)
-        dot_atu = row.get("dotacao_atualizada", 0.0)
-        ano = row.get("ano", YEAR)
+        emp = to_float(row.get("empenhado"))
+        liq = to_float(row.get("liquidado"))
+        dot_ini = to_float(row.get("dotacao_inicial"))
+        dot_atu = to_float(row.get("dotacao_atualizada"))
+        ano = int(row.get("ano") or YEAR)
+        acao_lbl = row.get("acao") or f"{row.get('codigo_acao', 'NA')} - {row.get('descricao_acao', 'NA')}"
+        orgao_lbl = row.get("orgao") or row.get("descricao_orgao") or "Órgão Federal"
+        rp_cod = row.get("codigo_rp", "NA")
+        rp_desc = row.get("descricao_rp", "NA")
+
         if emp > 1_000_000 and (liq / emp) < 0.55:
             taxa = round((liq / emp) * 100, 1)
             achados.append({
-                "id": f"CRUZ-ORC-{ano}-{row['esfera'][:3].upper()}-{row['uf']}-{len(achados)+1}",
+                "id": f"CRUZ-SIOP-LIQ-{ano}-{row.get('codigo_acao', 'NA')}-{len(achados)+1}",
                 "ano": ano,
-                "categoria": "Execução Orçamentária (SICONFI)",
+                "categoria": "Execução Orçamentária Federal (SIOP)",
                 "tematica": row.get("tematica", "Administração & Gestão"),
                 "severidade": "media",
-                "esfera": row["esfera"],
-                "uf": row["uf"],
-                "municipio": row["municipio"],
-                "titulo": f"[{ano}] Baixa liquidação ({taxa}%) em {row['acao']} ({row['orgao']})",
+                "esfera": "Federal",
+                "codigo_orgao": row.get("codigo_orgao", "NA"),
+                "codigo_acao": row.get("codigo_acao", "NA"),
+                "codigo_rp": rp_cod,
+                "descricao_rp": rp_desc,
+                "titulo": f"[{ano}] Baixa liquidação ({taxa}%) na ação {acao_lbl} ({orgao_lbl})",
                 "resumo_cidadao": (
-                    f"Em {ano}, o órgão empenhou R$ {emp:,.2f}, mas liquidou apenas {taxa}% no período. "
-                    f"Indica possível atraso de entrega física ou acúmulo de Restos a Pagar."
+                    f"Em {ano}, a unidade orçamentária empenhou R$ {emp:,.2f} (RP {rp_cod} — {rp_desc}), "
+                    f"mas liquidou apenas {taxa}% no exercício. Indica possível atraso na entrega física ou acúmulo de Restos a Pagar."
                 ),
-                "fontes_cruzadas": ["SICONFI / Tesouro Nacional (RREO Anexo 02)"],
+                "fontes_cruzadas": [SIOP_FONTE],
                 "indicador": f"Liquidado/Empenhado = {taxa}%",
             })
+
         if dot_ini > 0 and ((dot_atu - dot_ini) / dot_ini) > 0.35:
             var = round(((dot_atu - dot_ini) / dot_ini) * 100, 1)
             achados.append({
-                "id": f"CRUZ-SUP-{ano}-{row['esfera'][:3].upper()}-{row['uf']}-{len(achados)+1}",
+                "id": f"CRUZ-SIOP-SUP-{ano}-{row.get('codigo_acao', 'NA')}-{len(achados)+1}",
                 "ano": ano,
-                "categoria": "Alteração Orçamentária (LOA × Atualizada)",
+                "categoria": "Alteração Orçamentária Federal (LOA × Atualizada)",
                 "tematica": row.get("tematica", "Administração & Gestão"),
                 "severidade": "informativo",
-                "esfera": row["esfera"],
-                "uf": row["uf"],
-                "municipio": row["municipio"],
-                "titulo": f"[{ano}] Suplementação de +{var}% sobre a LOA inicial em {row['acao']}",
+                "esfera": "Federal",
+                "codigo_orgao": row.get("codigo_orgao", "NA"),
+                "codigo_acao": row.get("codigo_acao", "NA"),
+                "codigo_rp": rp_cod,
+                "descricao_rp": rp_desc,
+                "titulo": f"[{ano}] Suplementação de +{var}% sobre a LOA inicial em {acao_lbl}",
                 "resumo_cidadao": (
-                    f"A dotação cresceu {var}% frente à LOA inicial em {ano}, demandando acompanhamento da origem dos créditos."
+                    f"A dotação atualizada cresceu {var}% frente à LOA inicial em {ano} ({orgao_lbl}), "
+                    f"demandando acompanhamento dos créditos adicionais."
                 ),
-                "fontes_cruzadas": ["SICONFI / Tesouro Nacional (RREO)"],
+                "fontes_cruzadas": [SIOP_FONTE],
                 "indicador": f"Variação LOA = +{var}%",
             })
 
-    # Cruzamento por Instrumento (Contratos, Convênios, Diárias, Consultorias)
+    # Cruzamento de Emendas Parlamentares Federais (RP6–RP9)
+    emendas_por_rp: dict[str, dict[str, float]] = defaultdict(lambda: {"emp": 0.0, "pag": 0.0, "qtd": 0})
+    for em in emendas:
+        rp_key = str(em.get("codigo_rp") or "6")
+        emendas_por_rp[rp_key]["emp"] += to_float(em.get("empenhado"))
+        emendas_por_rp[rp_key]["pag"] += to_float(em.get("pago"))
+        emendas_por_rp[rp_key]["qtd"] += 1
+
+    for rp_key, stats in sorted(emendas_por_rp.items()):
+        if stats["emp"] > 0:
+            taxa_pag = round((stats["pag"] / stats["emp"]) * 100, 1)
+            rp_desc = map_rp_description(rp_key)
+            achados.append({
+                "id": f"CRUZ-EMENDA-RP{rp_key}-{len(achados)+1}",
+                "ano": YEAR,
+                "categoria": "Execução de Emendas Federais (RP6–RP9)",
+                "tematica": "Administração & Gestão",
+                "severidade": "media" if taxa_pag < 50.0 else "informativo",
+                "esfera": "Federal",
+                "codigo_orgao": "NA",
+                "codigo_acao": "NA",
+                "codigo_rp": rp_key,
+                "descricao_rp": rp_desc,
+                "titulo": f"RP {rp_key} ({rp_desc}): {int(stats['qtd'])} emendas com pagamento de {taxa_pag}%",
+                "resumo_cidadao": (
+                    f"As emendas classificadas como RP {rp_key} ({rp_desc}) somam R$ {stats['emp']:,.2f} empenhados "
+                    f"e R$ {stats['pag']:,.2f} pagos ({taxa_pag}%)."
+                ),
+                "fontes_cruzadas": ["Portal da Transparência (CGU)", SIOP_FONTE],
+                "indicador": f"Pago/Empenhado = {taxa_pag}%",
+            })
+
+    # Cruzamento por Instrumento (PNCP Esfera Federal)
     inst_stats: dict[str, dict[str, float]] = defaultdict(lambda: {"val": 0.0, "qtd": 0})
     for c in contratacoes:
         inst = c.get("instrumento", "Contratos & Licitações")
-        inst_stats[inst]["val"] += c.get("valor_contratado", 0.0)
+        inst_stats[inst]["val"] += to_float(c.get("valor_contratado"))
         inst_stats[inst]["qtd"] += 1
 
     for inst in ["Consultorias", "Diárias", "Convênios"]:
         if inst_stats[inst]["qtd"] > 0:
             achados.append({
-                "id": f"CRUZ-INST-{inst[:4].upper()}-{len(achados)+1}",
+                "id": f"CRUZ-PNCP-FED-{inst[:4].upper()}-{len(achados)+1}",
                 "ano": YEAR,
-                "categoria": f"Monitoramento de {inst}",
+                "categoria": f"Monitoramento Federal de {inst}",
                 "tematica": "Administração & Gestão",
                 "severidade": "informativo" if inst != "Consultorias" else "media",
-                "esfera": "Todas",
-                "uf": "BR",
-                "municipio": "Nacional",
-                "titulo": f"{int(inst_stats[inst]['qtd'])} registros de {inst} somando R$ {inst_stats[inst]['val']:,.2f}",
+                "esfera": "Federal",
+                "codigo_orgao": "NA",
+                "codigo_acao": "NA",
+                "codigo_rp": "NA",
+                "descricao_rp": "NA",
+                "titulo": f"{int(inst_stats[inst]['qtd'])} registros federais de {inst} somando R$ {inst_stats[inst]['val']:,.2f}",
                 "resumo_cidadao": (
-                    f"O painel monitora especificamente {inst} para garantir que gastos administrativos, "
+                    f"O painel monitora especificamente {inst} na esfera federal para garantir que gastos administrativos, "
                     f"terceirizações técnicas ou repasses voluntários tenham entregas verificáveis."
                 ),
-                "fontes_cruzadas": ["PNCP", "Portal da Transparência / Transferegov"],
+                "fontes_cruzadas": ["PNCP (Esfera Federal)", SIOP_FONTE],
                 "indicador": f"{int(inst_stats[inst]['qtd'])} registros",
             })
 
@@ -668,70 +882,109 @@ def run_cross_analysis(
 
 
 def generate_daily_report(
+    resumo_anual: list[dict[str, Any]],
+    funcoes: list[dict[str, Any]],
+    subfuncoes: list[dict[str, Any]],
     orcamento: list[dict[str, Any]],
     contratacoes: list[dict[str, Any]],
     emendas: list[dict[str, Any]],
     achados: list[dict[str, Any]],
     sources_status: dict[str, str],
-    balanco_entes: list[dict[str, Any]] | None = None,
-    subfuncoes: list[dict[str, Any]] | None = None,
+    auditoria: dict[str, Any],
 ) -> dict[str, Any]:
-    """Gera o relatório executivo diário estruturado em 7 seções analíticas."""
-    balanco_entes = balanco_entes or []
-    subfuncoes = subfuncoes or []
-    total_rec_real = sum(x.get("receita_realizada", 0.0) for x in balanco_entes)
-    total_desp_paga = sum(x.get("despesa_paga", 0.0) for x in balanco_entes)
-    total_dot = sum(x.get("dotacao_atualizada", 0.0) for x in orcamento)
-    total_emp = sum(x.get("empenhado", 0.0) for x in orcamento)
-    total_liq = sum(x.get("liquidado", 0.0) for x in orcamento)
+    """Gera o relatório executivo diário (100% Federal e padrão SIOP) em 7 seções analíticas."""
+    total_ploa = sum(to_float(x.get("ploa")) for x in resumo_anual)
+    total_dot_atu = sum(to_float(x.get("dotacao_atualizada")) for x in resumo_anual)
+    total_emp = sum(to_float(x.get("empenhado")) for x in resumo_anual)
+    total_liq = sum(to_float(x.get("liquidado")) for x in resumo_anual)
+    total_pag = sum(to_float(x.get("pago")) for x in resumo_anual)
     taxa_liq = round((total_liq / total_emp) * 100, 1) if total_emp else 0.0
-    total_pncp = sum(x.get("valor_contratado", 0.0) for x in contratacoes)
-    total_emendas = sum(x.get("empenhado", 0.0) for x in emendas)
+    taxa_pag = round((total_pag / total_emp) * 100, 1) if total_emp else 0.0
+
+    total_pncp = sum(to_float(x.get("valor_contratado")) for x in contratacoes)
+    total_emendas = sum(to_float(x.get("empenhado")) for x in emendas)
     altas = sum(1 for a in achados if a.get("severidade") == "alta")
     medias = sum(1 for a in achados if a.get("severidade") == "media")
-    temas_presentes = sorted({x.get("tematica", "Outros") for x in orcamento + contratacoes + emendas})
+    temas_presentes = sorted({x.get("tematica", "Outros") for x in funcoes + orcamento + contratacoes + emendas})
+
+    comp_ext = auditoria.get("comparacao_siop_siconfi") or {}
+    comp_txt = (
+        f"Exercício {comp_ext.get('exercicio_comparado', YEAR - 1)}: "
+        f"SIOP empenhado R$ {to_float(comp_ext.get('siop_empenhado')):,.2f} vs. "
+        f"SICONFI União R$ {to_float(comp_ext.get('siconfi_empenhado')):,.2f} "
+        f"(diferença de {comp_ext.get('diferenca_empenhado_pct', 'N/D')}%)."
+        if comp_ext.get("status") == "ok"
+        else "Auditoria externa SICONFI União indisponível nesta execução."
+    )
 
     md_lines = [
-        f"# Relatório Executivo Diário de Transparência Orçamentária — {TODAY}",
+        f"# Relatório Executivo Diário — Orçamento Federal Brasileiro — {TODAY}",
         "",
         f"**Gerado automaticamente em:** {NOW_ISO} (Horário de Brasília)  ",
-        "**Escopo:** Série Histórica 2020–2026 | Esferas Federal, Estadual e Municipal | Caráter Técnico e Apartidário",
+        f"**Escopo:** Série Histórica 2020–{YEAR} | Esfera Federal (União — Padrão SIOP/MPO) | Caráter Técnico e Apartidário",
         "",
         "## 1. Introdução",
-        f"Este relatório executivo apresenta a síntese diária do **Observatório Orçamentário Cidadão** em {TODAY}. O documento consolida dados abertos da União, dos Estados/DF e dos Municípios desde **2020 até {YEAR}**, integrando execução orçamentária, contratações públicas, convênios, diárias, consultorias e emendas parlamentares, com foco estritamente técnico e voltado ao controle social.",
+        (
+            f"Este relatório executivo apresenta a síntese diária do **Observatório do Orçamento Federal** em {TODAY}. "
+            f"O documento consolida os dados abertos oficiais do Sistema Integrado de Planejamento e Orçamento (**SIOP / MPO** via endpoint SPARQL) "
+            f"desde **2020 até {YEAR}**, integrando a execução federal por Função, Subfunção, Órgão, Unidade Orçamentária, Ação, "
+            f"Resultado Primário (RP) e Grupo de Natureza de Despesa (GND), além de contratações federais do PNCP e emendas parlamentares."
+        ),
         "",
         "## 2. Contexto",
-        "A fragmentação dos dados fiscais brasileiros entre diferentes portais (SICONFI, PNCP, Transferegov e dados parlamentares) dificulta a compreensão pela sociedade local de como o orçamento aprovado se transforma em entregas concretas. Ao cruzar séries históricas desde 2020 por território e por despesa temática (como Saúde, Educação, Meio Ambiente, Indígena, Mulher, Defesa, Transportes e Desenvolvimento Regional/Social), busca-se reduzir a assimetria de informação sem juízo político ou partidário.",
+        (
+            "A compreensão do Orçamento Geral da União exige a padronização das classificações programáticas e institucionais do SIOP "
+            "(PLOA, Dotação Inicial, Dotação Atualizada, Empenhado, Liquidado e Pago) com os registros de execução direta no PNCP e nas emendas parlamentares (RP6 a RP9). "
+            "Ao adotar o grafo oficial do SIOP como referência única e auditar os totais frente ao RREO Anexo 01 da União no SICONFI, elimina-se dupla contagem "
+            "e reduz-se a assimetria de informação para o controle social técnico e apartidário."
+        ),
         "",
-        "## 3. Dados (Série 2020–2026 e Recorte Atual)",
-        f"- **Balanço Orçamentário dos Entes (SICONFI Anexo 01):** {len(balanco_entes)} balanços consolidados, com R$ {total_rec_real:,.2f} em receitas realizadas e R$ {total_desp_paga:,.2f} em despesas pagas.",
-        f"- **Execução por Funções e Subfunções (SICONFI Anexo 02):** {len(orcamento)} registros de funções e {len(subfuncoes)} de subfunções; R$ {total_dot:,.2f} em dotação atualizada, R$ {total_emp:,.2f} empenhados e R$ {total_liq:,.2f} liquidados (taxa média de liquidação de **{taxa_liq}%**).",
-        f"- **Contratações, Convênios, Diárias e Consultorias:** {len(contratacoes)} instrumentos monitorados, totalizando **R$ {total_pncp:,.2f}**.",
-        f"- **Emendas Parlamentares:** {len(emendas)} registros monitorados na série 2020–{YEAR}, somando **R$ {total_emendas:,.2f}** empenhados.",
+        f"## 3. Dados (Série 2020–{YEAR} e Recorte Federal Atual)",
+        (
+            f"- **Resumo Anual da União (SIOP SPARQL):** {len(resumo_anual)} exercícios consolidados; "
+            f"PLOA acumulado de R$ {total_ploa:,.2f}, Dotação Atualizada de R$ {total_dot_atu:,.2f}, "
+            f"Empenhado de R$ {total_emp:,.2f}, Liquidado de R$ {total_liq:,.2f} (**{taxa_liq}%**) e Pago de R$ {total_pag:,.2f} (**{taxa_pag}%**)."
+        ),
+        (
+            f"- **Classificação Funcional-Programática (SIOP):** {len(funcoes)} registros de Funções, "
+            f"{len(subfuncoes)} de Subfunções e {len(orcamento)} detalhamentos por Órgão, UO, Ação, RP e GND."
+        ),
+        f"- **Contratações Federais (PNCP — esferaId = F):** {len(contratacoes)} instrumentos monitorados, totalizando **R$ {total_pncp:,.2f}**.",
+        f"- **Emendas Parlamentares Federais (RP6–RP9):** {len(emendas)} registros monitorados na série 2020–{YEAR}, somando **R$ {total_emendas:,.2f}** empenhados.",
+        f"- **Auditoria Externa Cruzada (SIOP × SICONFI União):** {comp_txt}",
         f"- **Cobertura Temática:** {len(temas_presentes)} áreas temáticas classificadas ({', '.join(temas_presentes[:8])}...).",
         "",
         "## 4. Análise (Cruzamentos Multi-Fonte e Inconsistências)",
-        f"Foram identificados **{len(achados)} apontamentos técnicos** ({altas} de prioridade alta e {medias} de atenção média):",
+        f"Foram identificados **{len(achados)} apontamentos técnicos** na esfera federal ({altas} de prioridade alta e {medias} de atenção média):",
         "",
     ]
 
     for idx, ach in enumerate(achados[:6], start=1):
         md_lines.append(
-            f"- **{idx}. [{ach['severidade'].upper()}] {ach['titulo']}** ({ach['esfera']} / {ach['uf']} — {ach['tematica']}): {ach['resumo_cidadao']} *Indicador:* `{ach['indicador']}`."
+            f"- **{idx}. [{ach['severidade'].upper()}] {ach['titulo']}** (RP {ach.get('codigo_rp', 'NA')} — {ach['tematica']}): "
+            f"{ach['resumo_cidadao']} *Indicador:* `{ach['indicador']}`."
         )
 
     md_lines.extend([
         "",
         "## 5. Discussão",
-        "Os cruzamentos evidenciam que o acompanhamento isolado da dotação orçamentária não é suficiente para avaliar a entrega de políticas públicas. Diferenças expressivas entre valores empenhados e liquidados sinalizam gargalos de execução ou acúmulo de Restos a Pagar, enquanto a concentração de contratações diretas ou consultorias em determinados órgãos exige verificação documental das justificativas técnicas no PNCP. A leitura temática (ex.: Saúde, Mulher, Indígena, Meio Ambiente) permite que conselhos locais e cidadãos acompanhem prioridades específicas ao longo do ciclo 2020–2026.",
+        (
+            "Os cruzamentos no padrão SIOP demonstram que o acompanhamento isolado da dotação autorizada ou atualizada não basta para aferir a entrega efetiva das políticas públicas federais. "
+            "Diferenças expressivas entre valores empenhados, liquidados e pagos sinalizam gargalos de execução física ou acúmulo de Restos a Pagar, "
+            "enquanto a desagregação por Resultado Primário (RP 0 a RP 9) e GND permite distinguir despesas obrigatórias, discricionárias e emendas parlamentares. "
+            "A integração com as contratações federais do PNCP amplia a rastreabilidade até o instrumento contratual."
+        ),
         "",
         "## 6. Considerações Finais",
-        "A transparência fiscal efetiva depende de continuidade temporal, padronização entre esferas e tradução acessível dos indicadores. Os dados aqui consolidados são indicativos técnicos automatizados e devem ser sempre confrontados com os processos administrativos originais nos portais oficiais.",
+        (
+            "A transparência fiscal da União depende de série histórica contínua, aderência estrita à ontologia orçamentária oficial do SIOP e confrontação periódica com os demonstrativos contábeis do Tesouro Nacional (SICONFI). "
+            "Os indicadores aqui apresentados são automatizados e devem ser sempre verificados nos processos administrativos originais e nos portais oficiais."
+        ),
         "",
         "## 7. Proposições Práticas",
-        "1. **Auditoria Cidadã de Restos a Pagar:** Priorizar o acompanhamento das ações com relação `Liquidado / Empenhado < 55%` junto aos conselhos municipais e estaduais.",
-        "2. **Conferência de Instrumentos Específicos:** Consultar os links oficiais do PNCP e do Portal da Transparência para processos de dispensa, consultorias e convênios com baixa execução.",
-        "3. **Monitoramento Temático Contínuo:** Utilizar os filtros de despesas temáticas e a série histórica 2020–2026 para comparar a evolução real dos recursos destinados a públicos e áreas estratégicas.",
+        "1. **Monitoramento de Restos a Pagar Federais:** Priorizar a fiscalização de ações do SIOP com razão `Liquidado / Empenhado < 55%` por Órgão e Unidade Orçamentária.",
+        "2. **Rastreio por Resultado Primário (RP6–RP9):** Acompanhar a taxa de pagamento das emendas individuais, de bancada e de comissão por Função e Subfunção.",
+        "3. **Conferência de Contratações Federais no PNCP:** Auditar editais federais (`esferaId=F`) de dispensa, inexigibilidade e consultorias com maior materialidade financeira.",
         "",
         "---",
         "### Status Técnico das Fontes",
@@ -754,9 +1007,10 @@ def generate_daily_report(
         "date": TODAY,
         "generated_at": NOW_ISO,
         "file": f"reports/{TODAY}.md",
-        "title": f"Relatório Executivo Diário — {TODAY}",
+        "title": f"Relatório Executivo Federal (SIOP) — {TODAY}",
         "highlights": {
-            "total_orcamento_dotacao": round(total_dot, 2),
+            "total_orcamento_dotacao": round(total_dot_atu, 2),
+            "total_orcamento_empenhado": round(total_emp, 2),
             "total_contratacoes_pncp": round(total_pncp, 2),
             "total_emendas_empenhado": round(total_emendas, 2),
             "achados_total": len(achados),
@@ -773,108 +1027,6 @@ def generate_daily_report(
     return summary_entry
 
 
-def audit_cross_sources(
-    orcamento: list[dict[str, Any]],
-    subfuncoes: list[dict[str, Any]],
-    control_totals: dict[str, float],
-) -> dict[str, Any]:
-    """
-    Auditoria cruzada automática:
-    1) Consistência interna SICONFI (soma das 28 funções MOG vs. Total Exceto Intra-Orçamentárias).
-    2) Consistência hierárquica SICONFI (soma das subfunções filhas vs. função pai).
-    3) Comparação externa SICONFI × SIOP SPARQL (União) quando disponível.
-    """
-    internal_checks = []
-    for key, ctrl_emp in sorted(control_totals.items()):
-        esfera, uf, yr_str = key.split("_")
-        yr = int(yr_str)
-        soma_func = sum(
-            r.get("empenhado", 0.0)
-            for r in orcamento
-            if r.get("esfera") == esfera and r.get("uf") == uf and r.get("ano") == yr
-        )
-        diff_pct = round(((soma_func - ctrl_emp) / ctrl_emp) * 100, 2) if ctrl_emp > 0 else 0.0
-        internal_checks.append({
-            "chave": key,
-            "soma_funcoes_empenhado": round(soma_func, 2),
-            "total_controle_siconfi": round(ctrl_emp, 2),
-            "divergencia_pct": diff_pct,
-            "status": "consistente" if abs(diff_pct) <= 1.0 else "atencao",
-        })
-
-    subfunc_sums: dict[tuple[str, str, int, str], float] = defaultdict(float)
-    for sf in subfuncoes:
-        k = (sf.get("esfera", ""), sf.get("uf", ""), int(sf.get("ano") or 0), sf.get("codigo_funcao", ""))
-        subfunc_sums[k] += sf.get("empenhado", 0.0)
-
-    subfunc_checks = []
-    for func in orcamento:
-        func_emp = func.get("empenhado", 0.0)
-        if func_emp <= 0:
-            continue
-        k = (func.get("esfera", ""), func.get("uf", ""), int(func.get("ano") or 0), func.get("codigo_funcao", ""))
-        if k not in subfunc_sums:
-            continue
-        soma_sub = subfunc_sums[k]
-        diff_pct = round(((soma_sub - func_emp) / func_emp) * 100, 2)
-        subfunc_checks.append({
-            "chave": f"{k[0]}_{k[1]}_{k[2]}_F{k[3]}",
-            "funcao": func.get("descricao_funcao", "NA"),
-            "soma_subfuncoes_empenhado": round(soma_sub, 2),
-            "funcao_empenhado": round(func_emp, 2),
-            "divergencia_pct": diff_pct,
-            "status": "consistente" if abs(diff_pct) <= 1.0 else "atencao",
-        })
-    subfunc_checks.sort(key=lambda x: abs(x["divergencia_pct"]), reverse=True)
-
-    # Comparação externa com SIOP SPARQL (Orçamento Federal)
-    siop_check: dict[str, Any] = {"fonte_externa": "SIOP SPARQL (Ministério do Planejamento e Orçamento)", "status": "indisponivel"}
-    try:
-        sparql_query = f"""
-        PREFIX loa: <http://vocab.e.gov.br/2013/09/loa#>
-        SELECT (SUM(?emp) AS ?totalEmp) (SUM(?liq) AS ?totalLiq)
-        WHERE {{
-          ?item a loa:ItemDespesa ;
-                loa:temExercicio [ loa:identificador {YEAR - 1} ] ;
-                loa:valorEmpenhado ?emp ;
-                loa:valorLiquidado ?liq .
-        }}
-        """
-        resp = requests.get(
-            "https://www1.siop.planejamento.gov.br/sparql/",
-            params={"query": sparql_query, "format": "application/sparql-results+json"},
-            headers={"Accept": "application/sparql-results+json"},
-            timeout=20,
-        )
-        if resp.status_code == 200:
-            bindings = resp.json().get("results", {}).get("bindings", [])
-            if bindings and bindings[0].get("totalEmp"):
-                siop_emp = float(bindings[0]["totalEmp"]["value"])
-                siconfi_emp = sum(
-                    r.get("empenhado", 0.0)
-                    for r in orcamento
-                    if r.get("esfera") == "Federal" and r.get("ano") == YEAR - 1
-                )
-                diff = round(((siconfi_emp - siop_emp) / siop_emp) * 100, 2) if siop_emp > 0 else None
-                siop_check = {
-                    "fonte_externa": "SIOP SPARQL (MPO)",
-                    "exercicio_comparado": YEAR - 1,
-                    "siop_empenhado": round(siop_emp, 2),
-                    "siconfi_empenhado": round(siconfi_emp, 2),
-                    "diferenca_pct": diff,
-                    "status": "ok",
-                }
-    except requests.RequestException:
-        pass
-
-    return {
-        "auditado_em": NOW_ISO,
-        "consistencia_interna_siconfi": internal_checks[:12],
-        "consistencia_subfuncoes_siconfi": subfunc_checks[:24],
-        "comparacao_externa_siop": siop_check,
-    }
-
-
 def main() -> None:
     dash_path = DATA_DIR / "dashboard_data.json"
     existing_data: dict[str, Any] | None = None
@@ -884,16 +1036,23 @@ def main() -> None:
         except json.JSONDecodeError:
             existing_data = None
 
-    balanco_entes, orcamento, subfuncoes, siconfi_status, control_totals = collect_siconfi_historical(existing_data)
-    contratacoes, pncp_status = collect_pncp_and_instruments(existing_data)
+    resumo_anual, funcoes, subfuncoes, orcamento, siop_status = collect_siop_federal(existing_data)
+    contratacoes, pncp_status = collect_pncp_federal(existing_data)
     emendas, emendas_status = collect_emendas(existing_data)
     achados = run_cross_analysis(orcamento, contratacoes, emendas)
-    auditoria = audit_cross_sources(orcamento, subfuncoes, control_totals)
-    sources_status = {**siconfi_status, **pncp_status, **emendas_status}
+    auditoria = audit_cross_sources(resumo_anual, funcoes, subfuncoes)
+    sources_status = {**siop_status, **pncp_status, **emendas_status}
 
     daily_report = generate_daily_report(
-        orcamento, contratacoes, emendas, achados, sources_status,
-        balanco_entes=balanco_entes, subfuncoes=subfuncoes,
+        resumo_anual=resumo_anual,
+        funcoes=funcoes,
+        subfuncoes=subfuncoes,
+        orcamento=orcamento,
+        contratacoes=contratacoes,
+        emendas=emendas,
+        achados=achados,
+        sources_status=sources_status,
+        auditoria=auditoria,
     )
 
     payload = {
@@ -901,15 +1060,15 @@ def main() -> None:
             "atualizado_em": NOW_ISO,
             "data_referencia": TODAY,
             "exercicio": YEAR,
-            "serie_historica": "2020–" + str(YEAR),
-            "escopo": "Federal, Estadual e Municipal (Brasil)",
+            "serie_historica": f"2020–{YEAR}",
+            "escopo": "Orçamento Federal Brasileiro (União — SIOP SPARQL)",
             "enfoque": "Técnico e apartidário — Transparência, Participação e Accountability",
             "sources_status": sources_status,
             "auditoria_fontes": auditoria,
         },
-        "ufs_capitais": UFS_CAPITAIS,
-        "balanco_entes": balanco_entes,
+        "resumo_anual": resumo_anual,
         "orcamento": orcamento,
+        "funcoes": funcoes,
         "subfuncoes": subfuncoes,
         "contratacoes": contratacoes,
         "emendas": emendas,
@@ -919,9 +1078,10 @@ def main() -> None:
 
     dash_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
     print(
-        f"Atualização 2020-{YEAR} concluída: {len(balanco_entes)} balanços, "
-        f"{len(orcamento)} funções, {len(subfuncoes)} subfunções, "
-        f"{len(contratacoes)} instrumentos, {len(emendas)} emendas, {len(achados)} achados."
+        f"Atualização Federal SIOP 2020-{YEAR} concluída: "
+        f"{len(resumo_anual)} anos, {len(funcoes)} funções, {len(subfuncoes)} subfunções, "
+        f"{len(orcamento)} detalhamentos, {len(contratacoes)} contratações federais, "
+        f"{len(emendas)} emendas, {len(achados)} achados."
     )
 
 
