@@ -38,6 +38,7 @@ jobs:
           git add data/ reports/
           if ! git diff --staged --quiet; then
             git commit -m "chore: atualização diária de dados e relatório executivo ($(date -u +'%Y-%m-%d'))"
+            git pull --rebase origin main || true
             git push
           else
             echo "Nenhuma alteração nos dados hoje."
