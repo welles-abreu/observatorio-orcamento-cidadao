@@ -151,20 +151,32 @@
       <div class="card">
         <div class="card-header">
           <div>
-            <h3>Detalhamento por Ano, Órgão, Unidade Orçamentária (UO) e Ação</h3>
-            <p class="card-desc">Série 2020–2026 extraída do SICONFI (Tesouro Nacional — RREO).</p>
+            <h3>Detalhamento Orçamentário Completo (Códigos e Descrições)</h3>
+            <p class="card-desc">Série 2020–2026 (SICONFI / Tesouro Nacional). Campos sem informação na origem são exibidos como <code>NA</code>.</p>
           </div>
           <button class="btn btn-outline btn-sm" id="btnExportOrcamento" type="button">Exportar CSV</button>
         </div>
         <div class="table-wrap">
-          <table>
+          <table class="table-detailed">
             <thead>
               <tr>
                 <th>Ano</th>
-                <th>Esfera / UF</th>
+                <th>Esfera / UF / Mun.</th>
                 <th>Temática</th>
-                <th>Órgão / UO</th>
-                <th>Ação / Função</th>
+                <th>Cód. Órgão</th>
+                <th>Órgão Orçamentário</th>
+                <th>Cód. UO</th>
+                <th>Unidade Orçamentária</th>
+                <th>Cód. Ação</th>
+                <th>Ação Orçamentária</th>
+                <th>Cód. Função</th>
+                <th>Função Orçamentária</th>
+                <th>Cód. Subfunção</th>
+                <th>Subfunção Orçamentária</th>
+                <th>Cód. RP</th>
+                <th>Resultado Primário</th>
+                <th>Cód. GND</th>
+                <th>GND</th>
                 <th class="num">Dotação Atualizada</th>
                 <th class="num">Empenhado</th>
                 <th class="num">Liquidado</th>
