@@ -132,6 +132,34 @@ body {
 }
 .btn-ghost:hover { background: var(--surface-alt); }
 
+/* Sync & Audit Strip */
+.sync-strip {
+  background: #0f2d52;
+  color: #e2e8f0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  padding: 9px 0;
+  font-size: 0.82rem;
+}
+
+.sync-strip-inner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.sync-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sync-label {
+  color: #93c5fd;
+  font-weight: 600;
+}
+
 /* Filters */
 .filters-bar {
   background: var(--surface);
