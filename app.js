@@ -306,8 +306,8 @@
   function renderFuncoesConsolidado(f) {
     const isSub = state.funcMode === 'subfuncao';
     el('funcoesTableTitle').textContent = isSub
-      ? 'Tabela Consolidada — Por Subfunção (SIOP)'
-      : 'Tabela Consolidada — Por Função (SIOP)';
+      ? 'Tabela Consolidada — Por Subfunção'
+      : 'Tabela Consolidada — Por Função';
     el('funcoesColLabel').textContent = isSub ? 'Subfunção (SIOP)' : 'Função (SIOP)';
 
     const sourcePool = isSub && Array.isArray(state.data?.subfuncoes)
