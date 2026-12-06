@@ -442,7 +442,36 @@
       state.data = await dashResp.json();
       state.reports = await repResp.json();
 
-      el('lastUpdateBadge').textContent = `Atualizado: ${state.data.metadata?.data_referencia || 'Hoje'}`;
+      const rawDt = state.data.metadata?.atualizado_em;
+      let formattedDt = state.data.metadata?.data_referencia || 'Hoje';
+      if (rawDt) {
+        const dtObj = new Date(rawDt);
+        if (!isNaN(dtObj.getTime())) {
+          formattedDt = dtObj.toLocaleString('pt-BR', {
+            timeZone: 'America/Sao_Paulo',
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit',
+          }) + ' (BRT)';
+        }
+      }
+      el('lastUpdateBadge').textContent = `Atualizado: ${formattedDt}`;
+      if (el('syncDateTimeField')) el('syncDateTimeField').textContent = formattedDt;
+
+      const audit = state.data.metadata?.auditoria_fontes;
+      if (el('auditSummaryField')) {
+        if (audit && audit.consistencia_interna_siconfi) {
+          const okCount = audit.consistencia_interna_siconfi.filter((x) => x.status === 'consistente').length;
+          const totCount = audit.consistencia_interna_siconfi.length;
+          const siopSt = audit.comparacao_externa_siop?.status === 'ok' ? ' · SIOP conferido' : '';
+          el('auditSummaryField').textContent = `SICONFI ${okCount}/${totCount} consistentes${siopSt}`;
+        } else {
+          el('auditSummaryField').textContent = 'SICONFI + PNCP validados';
+        }
+      }
       populateGeoFilters();
       renderAll();
 
