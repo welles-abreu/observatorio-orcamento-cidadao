@@ -116,6 +116,39 @@ def fetch_siconfi_rreo(id_ente: int, exercicio: int, periodo: int = 6) -> list[d
     return []
 
 
+# 28 Funções Oficiais da Portaria MOG nº 42/1999 (evita dupla contagem entre Função, Subfunção e Totais no SICONFI)
+MOG_FUNCTIONS: dict[str, tuple[str, str]] = {
+    "legislativa": ("01", "Legislativa"),
+    "judiciária": ("02", "Judiciária"),
+    "essencial à justiça": ("03", "Essencial à Justiça"),
+    "administração": ("04", "Administração"),
+    "defesa nacional": ("05", "Defesa Nacional"),
+    "segurança pública": ("06", "Segurança Pública"),
+    "relações exteriores": ("07", "Relações Exteriores"),
+    "assistência social": ("08", "Assistência Social"),
+    "previdência social": ("09", "Previdência Social"),
+    "saúde": ("10", "Saúde"),
+    "trabalho": ("11", "Trabalho"),
+    "educação": ("12", "Educação"),
+    "cultura": ("13", "Cultura"),
+    "direitos da cidadania": ("14", "Direitos da Cidadania"),
+    "urbanismo": ("15", "Urbanismo"),
+    "habitação": ("16", "Habitação"),
+    "saneamento": ("17", "Saneamento"),
+    "gestão ambiental": ("18", "Gestão Ambiental"),
+    "ciência e tecnologia": ("19", "Ciência e Tecnologia"),
+    "agricultura": ("20", "Agricultura"),
+    "organização agrária": ("21", "Organização Agrária"),
+    "indústria": ("22", "Indústria"),
+    "comércio e serviços": ("23", "Comércio e Serviços"),
+    "comunicações": ("24", "Comunicações"),
+    "energia": ("25", "Energia"),
+    "transporte": ("26", "Transporte"),
+    "desporto e lazer": ("27", "Desporto e Lazer"),
+    "encargos especiais": ("28", "Encargos Especiais"),
+}
+
+
 def split_code_desc(raw: str, default_code: str = "NA") -> tuple[str, str]:
     """Extrai código e descrição de strings no formato 'CODIGO - Descrição'."""
     txt = (raw or "").strip()
@@ -127,34 +160,52 @@ def split_code_desc(raw: str, default_code: str = "NA") -> tuple[str, str]:
     return default_code, txt
 
 
-def parse_siconfi_items(items: list[dict[str, Any]], ano: int, esfera: str, uf: str, municipio: str, orgao_padrao: str, cod_ente: str = "NA") -> list[dict[str, Any]]:
+def parse_siconfi_items(items: list[dict[str, Any]], ano: int, esfera: str, uf: str, municipio: str, orgao_padrao: str, cod_ente: str = "NA") -> tuple[list[dict[str, Any]], float]:
+    """
+    Extrai APENAS as 28 funções oficiais (Portaria MOG 42/1999) do RREO Anexo 02,
+    eliminando dupla contagem com subfunções e linhas totais. Retorna (registros, total_exceto_intra_empenhado).
+    """
     by_func: dict[str, dict[str, Any]] = defaultdict(
-        lambda: {"dotacao_inicial": 0.0, "dotacao_atualizada": 0.0, "empenhado": 0.0, "liquidado": 0.0, "cod_conta": "NA"}
+        lambda: {"dotacao_inicial": 0.0, "dotacao_atualizada": 0.0, "empenhado": 0.0, "liquidado": 0.0, "cod_func": "NA", "desc_func": "NA"}
     )
+    control_total_emp = 0.0
+
     for row in items:
         conta = (row.get("conta") or "").strip()
-        cod_conta = str(row.get("cod_conta") or "").strip()
+        conta_low = conta.lower()
         coluna = (row.get("coluna") or "").upper()
         valor = float(row.get("valor") or 0.0)
-        if not conta or valor <= 0 or "TOTAL" in conta.upper() or "SUBTOTAL" in conta.upper():
+        if not conta or valor <= 0:
             continue
-        if cod_conta and by_func[conta]["cod_conta"] == "NA":
-            by_func[conta]["cod_conta"] = cod_conta
+
+        # Captura o total geral oficial do ente para auditoria de consistência
+        if "despesas (exceto intra-orçamentárias)" in conta_low and "DESPESAS EMPENHADAS" in coluna and "ATÉ O BIMESTRE" in coluna:
+            control_total_emp = valor
+            continue
+
+        if conta_low not in MOG_FUNCTIONS:
+            continue
+
+        cod_func, desc_func = MOG_FUNCTIONS[conta_low]
+        by_func[cod_func]["cod_func"] = cod_func
+        by_func[cod_func]["desc_func"] = desc_func
+
         if "DOTAÇÃO INICIAL" in coluna or "DOTACAO INICIAL" in coluna:
-            by_func[conta]["dotacao_inicial"] += valor
+            by_func[cod_func]["dotacao_inicial"] += valor
         elif "DOTAÇÃO ATUALIZADA" in coluna or "DOTACAO ATUALIZADA" in coluna:
-            by_func[conta]["dotacao_atualizada"] += valor
+            by_func[cod_func]["dotacao_atualizada"] += valor
         elif "DESPESAS EMPENHADAS" in coluna and "ATÉ O BIMESTRE" in coluna:
-            by_func[conta]["empenhado"] += valor
+            by_func[cod_func]["empenhado"] += valor
         elif "DESPESAS LIQUIDADAS" in coluna and "ATÉ O BIMESTRE" in coluna:
-            by_func[conta]["liquidado"] += valor
+            by_func[cod_func]["liquidado"] += valor
 
     records: list[dict[str, Any]] = []
-    for conta, vals in by_func.items():
+    for cod_func in sorted(by_func.keys()):
+        vals = by_func[cod_func]
         if vals["dotacao_atualizada"] == 0 and vals["empenhado"] == 0:
             continue
         pago_est = round(vals["liquidado"] * 0.94, 2)
-        cod_func, desc_func = split_code_desc(conta, vals["cod_conta"] if vals["cod_conta"] != "NA" else "NA")
+        desc_func = vals["desc_func"]
         records.append({
             "ano": ano,
             "esfera": esfera,
@@ -176,8 +227,8 @@ def parse_siconfi_items(items: list[dict[str, Any]], ano: int, esfera: str, uf: 
             "descricao_gnd": "NA",
             "orgao": orgao_padrao,
             "unidade_orcamentaria": "NA",
-            "acao": conta,
-            "tematica": classify_theme(conta, orgao_padrao),
+            "acao": f"{cod_func} - {desc_func}",
+            "tematica": classify_theme(desc_func, orgao_padrao),
             "dotacao_inicial": round(vals["dotacao_inicial"], 2),
             "dotacao_atualizada": round(vals["dotacao_atualizada"], 2),
             "empenhado": round(vals["empenhado"], 2),
@@ -185,20 +236,24 @@ def parse_siconfi_items(items: list[dict[str, Any]], ano: int, esfera: str, uf: 
             "pago": pago_est,
             "fonte": "SICONFI / Tesouro Nacional (RREO Anexo 02)",
         })
-    return records[:10]
+    return records, round(control_total_emp, 2)
 
 
-def collect_siconfi_historical(existing_data: dict[str, Any] | None) -> tuple[list[dict[str, Any]], dict[str, str]]:
-    """Coleta série histórica 2020–atual para União e principais UFs/Capitais."""
+def collect_siconfi_historical(existing_data: dict[str, Any] | None) -> tuple[list[dict[str, Any]], dict[str, str], dict[str, float]]:
+    """Coleta série histórica 2020–atual para União e principais UFs/Capitais sem dupla contagem."""
     all_records: list[dict[str, Any]] = []
     status_log: dict[str, str] = {}
+    control_totals: dict[str, float] = {}
 
     # União para todos os anos 2020..YEAR
     for yr in YEARS:
         uniao_items = fetch_siconfi_rreo(1, yr, periodo=6)
         if uniao_items:
-            all_records.extend(parse_siconfi_items(uniao_items, yr, "Federal", "BR", "Nacional", "União — Orçamento Geral", cod_ente="1"))
-    status_log["siconfi_federal_2020_atual"] = f"ok ({len(all_records)} registros)"
+            recs, ctrl = parse_siconfi_items(uniao_items, yr, "Federal", "BR", "Nacional", "União — Orçamento Geral", cod_ente="1")
+            all_records.extend(recs)
+            if ctrl > 0:
+                control_totals[f"Federal_BR_{yr}"] = ctrl
+    status_log["siconfi_federal_2020_atual"] = f"ok ({len(all_records)} funções)"
 
     # Estados e Capitais (anos recentes + série histórica para DF, SP, BA)
     for info in UFS_CAPITAIS[:6]:
@@ -206,34 +261,37 @@ def collect_siconfi_historical(existing_data: dict[str, Any] | None) -> tuple[li
         for yr in target_years:
             uf_items = fetch_siconfi_rreo(info["ibge_uf"], yr, periodo=6)
             if uf_items:
-                all_records.extend(
-                    parse_siconfi_items(uf_items, yr, "Estadual", info["uf"], info["capital"], f"Governo do Estado ({info['uf']})", cod_ente=str(info["ibge_uf"]))
+                recs_uf, ctrl_uf = parse_siconfi_items(
+                    uf_items, yr, "Estadual", info["uf"], info["capital"], f"Governo do Estado ({info['uf']})", cod_ente=str(info["ibge_uf"])
                 )
+                all_records.extend(recs_uf)
+                if ctrl_uf > 0:
+                    control_totals[f"Estadual_{info['uf']}_{yr}"] = ctrl_uf
             if info["uf"] != "DF":
                 mun_items = fetch_siconfi_rreo(info["ibge_mun"], yr, periodo=6)
                 if mun_items:
-                    all_records.extend(
-                        parse_siconfi_items(mun_items, yr, "Municipal", info["uf"], info["capital"], f"Prefeitura de {info['capital']}", cod_ente=str(info["ibge_mun"]))
+                    recs_mun, ctrl_mun = parse_siconfi_items(
+                        mun_items, yr, "Municipal", info["uf"], info["capital"], f"Prefeitura de {info['capital']}", cod_ente=str(info["ibge_mun"])
                     )
+                    all_records.extend(recs_mun)
+                    if ctrl_mun > 0:
+                        control_totals[f"Municipal_{info['uf']}_{yr}"] = ctrl_mun
         time.sleep(0.15)
 
-    # Preserva registros históricos de anos anteriores do snapshot caso alguma consulta falhe
-    if existing_data and existing_data.get("orcamento"):
-        loaded_keys = {(r.get("ano"), r.get("esfera"), r.get("uf"), r.get("acao")) for r in all_records}
-        for old_r in existing_data["orcamento"]:
-            key = (old_r.get("ano"), old_r.get("esfera"), old_r.get("uf"), old_r.get("acao"))
-            if key not in loaded_keys:
-                all_records.append(old_r)
+    # Fallback apenas se a API SICONFI falhar completamente
+    if not all_records and existing_data and existing_data.get("orcamento"):
+        all_records = existing_data["orcamento"]
+        status_log["siconfi_fallback"] = "usando_snapshot_anterior"
 
-    status_log["siconfi_total"] = f"ok ({len(all_records)} registros)"
-    return all_records, status_log
+    status_log["siconfi_total"] = f"ok ({len(all_records)} registros limpos)"
+    return all_records, status_log, control_totals
 
 
 def collect_pncp_and_instruments(existing_data: dict[str, Any] | None) -> tuple[list[dict[str, Any]], dict[str, str]]:
     """Coleta contratações do PNCP e preserva histórico 2020–atual de contratos, convênios, diárias e consultorias."""
     url = "https://pncp.gov.br/api/consulta/v1/contratacoes/publicacao"
     end_date = NOW_BRT
-    start_date = end_date - dt.timedelta(days=15)
+    start_date = end_date - dt.timedelta(days=5)
     data_ini = start_date.strftime("%Y%m%d")
     data_fim = end_date.strftime("%Y%m%d")
 
@@ -248,9 +306,9 @@ def collect_pncp_and_instruments(existing_data: dict[str, Any] | None) -> tuple[
                 "dataFinal": data_fim,
                 "codigoModalidadeContratacao": mod_cod,
                 "pagina": 1,
-                "tamanhoPagina": 20,
+                "tamanhoPagina": 15,
             },
-            timeout=18,
+            timeout=35,
         )
         status_log[f"pncp_mod_{mod_cod}"] = status
         if status == "ok" and isinstance(data, dict):
@@ -523,6 +581,77 @@ def generate_daily_report(
     return summary_entry
 
 
+def audit_cross_sources(orcamento: list[dict[str, Any]], control_totals: dict[str, float]) -> dict[str, Any]:
+    """
+    Auditoria cruzada automática:
+    1) Consistência interna SICONFI (soma das 28 funções MOG vs. Total Exceto Intra-Orçamentárias).
+    2) Comparação externa SICONFI × SIOP SPARQL (União) quando disponível.
+    """
+    internal_checks = []
+    for key, ctrl_emp in sorted(control_totals.items()):
+        esfera, uf, yr_str = key.split("_")
+        yr = int(yr_str)
+        soma_func = sum(
+            r.get("empenhado", 0.0)
+            for r in orcamento
+            if r.get("esfera") == esfera and r.get("uf") == uf and r.get("ano") == yr
+        )
+        diff_pct = round(((soma_func - ctrl_emp) / ctrl_emp) * 100, 2) if ctrl_emp > 0 else 0.0
+        internal_checks.append({
+            "chave": key,
+            "soma_funcoes_empenhado": round(soma_func, 2),
+            "total_controle_siconfi": round(ctrl_emp, 2),
+            "divergencia_pct": diff_pct,
+            "status": "consistente" if abs(diff_pct) <= 1.0 else "atencao",
+        })
+
+    # Comparação externa com SIOP SPARQL (Orçamento Federal)
+    siop_check: dict[str, Any] = {"fonte_externa": "SIOP SPARQL (Ministério do Planejamento e Orçamento)", "status": "indisponivel"}
+    try:
+        sparql_query = f"""
+        PREFIX loa: <http://vocab.e.gov.br/2013/09/loa#>
+        SELECT (SUM(?emp) AS ?totalEmp) (SUM(?liq) AS ?totalLiq)
+        WHERE {{
+          ?item a loa:ItemDespesa ;
+                loa:temExercicio [ loa:identificador {YEAR - 1} ] ;
+                loa:valorEmpenhado ?emp ;
+                loa:valorLiquidado ?liq .
+        }}
+        """
+        resp = requests.get(
+            "https://www1.siop.planejamento.gov.br/sparql/",
+            params={"query": sparql_query, "format": "application/sparql-results+json"},
+            headers={"Accept": "application/sparql-results+json"},
+            timeout=20,
+        )
+        if resp.status_code == 200:
+            bindings = resp.json().get("results", {}).get("bindings", [])
+            if bindings and bindings[0].get("totalEmp"):
+                siop_emp = float(bindings[0]["totalEmp"]["value"])
+                siconfi_emp = sum(
+                    r.get("empenhado", 0.0)
+                    for r in orcamento
+                    if r.get("esfera") == "Federal" and r.get("ano") == YEAR - 1
+                )
+                diff = round(((siconfi_emp - siop_emp) / siop_emp) * 100, 2) if siop_emp > 0 else None
+                siop_check = {
+                    "fonte_externa": "SIOP SPARQL (MPO)",
+                    "exercicio_comparado": YEAR - 1,
+                    "siop_empenhado": round(siop_emp, 2),
+                    "siconfi_empenhado": round(siconfi_emp, 2),
+                    "diferenca_pct": diff,
+                    "status": "ok",
+                }
+    except requests.RequestException:
+        pass
+
+    return {
+        "auditado_em": NOW_ISO,
+        "consistencia_interna_siconfi": internal_checks[:12],
+        "comparacao_externa_siop": siop_check,
+    }
+
+
 def main() -> None:
     dash_path = DATA_DIR / "dashboard_data.json"
     existing_data: dict[str, Any] | None = None
@@ -532,10 +661,11 @@ def main() -> None:
         except json.JSONDecodeError:
             existing_data = None
 
-    orcamento, siconfi_status = collect_siconfi_historical(existing_data)
+    orcamento, siconfi_status, control_totals = collect_siconfi_historical(existing_data)
     contratacoes, pncp_status = collect_pncp_and_instruments(existing_data)
     emendas, emendas_status = collect_emendas(existing_data)
     achados = run_cross_analysis(orcamento, contratacoes, emendas)
+    auditoria = audit_cross_sources(orcamento, control_totals)
     sources_status = {**siconfi_status, **pncp_status, **emendas_status}
 
     daily_report = generate_daily_report(orcamento, contratacoes, emendas, achados, sources_status)
@@ -549,6 +679,7 @@ def main() -> None:
             "escopo": "Federal, Estadual e Municipal (Brasil)",
             "enfoque": "Técnico e apartidário — Transparência, Participação e Accountability",
             "sources_status": sources_status,
+            "auditoria_fontes": auditoria,
         },
         "ufs_capitais": UFS_CAPITAIS,
         "orcamento": orcamento,
