@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Observatório do Orçamento Federal — Padrão SIOP (2020–2026)</title>
+  <title>Observatório do Orçamento Federal Brasileiro (2020–2026)</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
@@ -16,12 +16,12 @@
       <div>
         <div class="badges-row">
           <span class="badge badge-tech">Foco Técnico &amp; Apartidário</span>
-          <span class="badge badge-tech">Orçamento Federal · Padrão SIOP (2020–2026)</span>
+          <span class="badge badge-tech">Orçamento Federal Brasileiro (2020–2026)</span>
           <span class="badge badge-sync" id="lastUpdateBadge">Atualizando dados...</span>
         </div>
-        <h1>Observatório do Orçamento Federal (SIOP)</h1>
+        <h1>Observatório do Orçamento Federal Brasileiro</h1>
         <p class="subtitle">
-          Transparência do <strong>Orçamento Geral da União (2020–2026)</strong> no padrão oficial do <strong>SIOP</strong> (Órgão, UO, Ação, Função, Subfunção, RP, GND, PLOA, Dotação, Empenhado, Liquidado e Pago), integrado ao SICONFI, PNCP, Transferegov e Emendas Parlamentares Federais.
+          Transparência do <strong>Orçamento Geral da União (2020–2026)</strong> por Órgão, Unidade Orçamentária, Ação, Função, Subfunção, Resultado Primário e GND (PLOA, Dotação, Empenhado, Liquidado e Pago), integrado a contratações públicas e emendas parlamentares.
         </p>
       </div>
       <div class="topbar-actions">
@@ -112,12 +112,12 @@
 
   <nav class="tabs-nav" aria-label="Seções do painel">
     <div class="container tabs-inner">
-      <button class="tab-btn active" data-tab="visao_geral" type="button">1. Visão Geral (SIOP 2020–2026)</button>
-      <button class="tab-btn" data-tab="detalhamento" type="button">2. Detalhamento Padrão SIOP</button>
-      <button class="tab-btn" data-tab="funcoes" type="button">3. Consolidado por Função &amp; Subfunção (SIOP)</button>
+      <button class="tab-btn active" data-tab="visao_geral" type="button">1. Visão Geral (2020–2026)</button>
+      <button class="tab-btn" data-tab="detalhamento" type="button">2. Detalhamento Orçamentário</button>
+      <button class="tab-btn" data-tab="funcoes" type="button">3. Consolidado por Função &amp; Subfunção</button>
       <button class="tab-btn" data-tab="contratacoes" type="button">4. Contratações Federais, Convênios, Diárias &amp; Consultorias</button>
       <button class="tab-btn" data-tab="emendas" type="button">5. Emendas Parlamentares Federais (RP6/RP7/RP8)</button>
-      <button class="tab-btn" data-tab="cruzamentos" type="button">6. Análises Cruzadas &amp; Auditoria (SIOP × SICONFI × PNCP)</button>
+      <button class="tab-btn" data-tab="cruzamentos" type="button">6. Análises Cruzadas &amp; Auditoria de Fontes</button>
       <button class="tab-btn" data-tab="relatorios" type="button">7. Relatório Executivo Diário (7 Seções) &amp; Repositório</button>
     </div>
   </nav>
@@ -127,9 +127,9 @@
     <section class="tab-panel active" id="tab-visao_geral">
       <div class="sphere-header-card">
         <div class="sphere-title-block">
-          <span class="pill">União · Orçamento Federal Brasileiro · Padrão SIOP</span>
-          <h2>Visão Geral do Orçamento Federal (SIOP 2020–2026)</h2>
-          <p class="card-desc">Acompanhamento consolidado do Orçamento Geral da União (PLOA, Dotação Inicial, Dotação Atualizada, Empenhado, Liquidado e Pago) com série histórica 2020–2026.</p>
+          <span class="pill">União · Orçamento Federal Brasileiro</span>
+          <h2>Visão Geral do Orçamento Federal (2020–2026)</h2>
+          <p class="card-desc">Acompanhamento consolidado do Orçamento Geral da União (PLOA, Dotação Inicial, Dotação Atualizada, Empenhado, Liquidado e Pago) com série histórica 2020–2026. Fonte principal: SIOP / MPO.</p>
         </div>
         <div class="source-links-box" id="siopSourceLinks">
           <span class="hint"><strong>Fonte Oficial:</strong></span>
@@ -141,8 +141,8 @@
       <div class="card">
         <div class="card-header">
           <div>
-            <h3>Indicadores Consolidados — Orçamento Federal (SIOP)</h3>
-            <span class="hint">Valores agregados conforme filtros globais ativos. Campos não disponíveis na origem aparecem como <code>NA</code>.</span>
+            <h3>Indicadores Consolidados — Orçamento Federal</h3>
+            <span class="hint">Valores agregados conforme filtros globais ativos. Fonte: SIOP / MPO. Campos não disponíveis na origem aparecem como <code>NA</code>.</span>
           </div>
         </div>
         <div class="kpi-grid anexo01-grid" id="kpiVisaoGeral"></div>
@@ -171,8 +171,8 @@
       <div class="card">
         <div class="card-header">
           <div>
-            <h3>Detalhamento Padrão SIOP — Orçamento Federal (2020–2026)</h3>
-            <p class="card-desc">Classificação completa por Órgão Orçamentário, Unidade Orçamentária (UO), Ação, Função, Subfunção, Resultado Primário (RP) e GND. Campos ausentes na origem são exibidos como <code>NA</code>.</p>
+            <h3>Detalhamento Orçamentário Federal (2020–2026)</h3>
+            <p class="card-desc">Classificação completa por Órgão Orçamentário, Unidade Orçamentária (UO), Ação, Função, Subfunção, Resultado Primário (RP) e GND. Fonte: SIOP / MPO. Campos ausentes na origem são exibidos como <code>NA</code>.</p>
           </div>
           <div class="mode-toggle-group">
             <div class="inline-filter">
@@ -221,19 +221,19 @@
     <!-- TAB 3: CONSOLIDADO POR FUNÇÃO & SUBFUNÇÃO (SIOP) -->
     <section class="tab-panel" id="tab-funcoes">
       <div class="info-banner">
-        <strong>Regra Anti-Dupla Contagem (SIOP / Portaria MOG nº 42/1999):</strong> Os totais abaixo agregam exclusivamente o nível selecionado (<em>Por Função (SIOP)</em> <strong>ou</strong> <em>Por Subfunção (SIOP)</em>), nunca somando Funções e Subfunções juntas.
+        <strong>Regra Anti-Dupla Contagem (Portaria MOG nº 42/1999):</strong> Os totais abaixo agregam exclusivamente o nível selecionado (<em>Por Função</em> <strong>ou</strong> <em>Por Subfunção</em>), nunca somando Funções e Subfunções juntas. Fonte: SIOP / MPO.
       </div>
 
       <div class="card">
         <div class="card-header">
           <div>
-            <h3>Consolidado Federal por Função &amp; Subfunção (SIOP)</h3>
-            <span class="hint">Alterne entre a visão por Função (SIOP) e por Subfunção (SIOP).</span>
+            <h3>Consolidado Federal por Função &amp; Subfunção</h3>
+            <span class="hint">Alterne entre a visão por Função e por Subfunção. Fonte: SIOP / MPO.</span>
           </div>
           <div class="mode-toggle-group">
             <div class="segmented-control" role="group" aria-label="Modo de consolidação">
-              <button class="seg-btn active" data-func-mode="funcao" type="button">Por Função (SIOP)</button>
-              <button class="seg-btn" data-func-mode="subfuncao" type="button">Por Subfunção (SIOP)</button>
+              <button class="seg-btn active" data-func-mode="funcao" type="button">Por Função</button>
+              <button class="seg-btn" data-func-mode="subfuncao" type="button">Por Subfunção</button>
             </div>
             <button class="btn btn-outline btn-sm" id="btnExportFuncoes" type="button">Exportar CSV</button>
           </div>
@@ -247,7 +247,7 @@
       <div class="card">
         <div class="card-header">
           <div>
-            <h3 id="funcoesTableTitle">Tabela Consolidada — Por Função (SIOP)</h3>
+            <h3 id="funcoesTableTitle">Tabela Consolidada — Por Função</h3>
             <p class="card-desc">Valores federais consolidados conforme filtros ativos. Campos ausentes na fonte aparecem como <code>NA</code>.</p>
           </div>
         </div>
