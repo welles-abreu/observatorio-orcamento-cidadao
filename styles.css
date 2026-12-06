@@ -558,6 +558,10 @@ tbody tr:hover { background: #f8fbff; }
   gap: 10px;
 }
 
+@media (max-width: 1100px) {
+  .filters-grid-global { grid-template-columns: 1fr 1fr; }
+}
+
 @media (max-width: 900px) {
   .filters-grid { grid-template-columns: 1fr 1fr; }
   .filters-grid-global { grid-template-columns: 1fr 1fr; }
@@ -567,12 +571,35 @@ tbody tr:hover { background: #f8fbff; }
   .charts-grid.two-col { grid-template-columns: 1fr; }
 }
 
-/* Global Filters (Ano, Temática, Instrumento, Busca) */
+/* Global Filters (Ano, Órgão Federal, Temática, Instrumento, Busca) */
 .filters-grid-global {
   display: grid;
-  grid-template-columns: minmax(140px, 180px) minmax(180px, 230px) minmax(180px, 230px) 1fr auto;
+  grid-template-columns: minmax(130px, 160px) minmax(190px, 240px) minmax(160px, 210px) minmax(160px, 210px) 1fr auto;
   gap: 12px;
   align-items: end;
+}
+
+.inline-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.inline-filter label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.inline-filter select {
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  font-size: 0.82rem;
+  background: #fff;
+  color: var(--text);
+  max-width: 260px;
 }
 
 /* Sphere Header & Entity Selector */
