@@ -247,7 +247,7 @@ body {
 
 .kpi-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(255px, 1fr));
   gap: 14px;
   margin-bottom: 18px;
 }
@@ -258,6 +258,8 @@ body {
   border-radius: var(--radius);
   padding: 16px;
   box-shadow: var(--shadow);
+  min-width: 0;
+  overflow: hidden;
 }
 
 .kpi-label {
@@ -269,10 +271,13 @@ body {
 }
 
 .kpi-value {
-  font-size: 1.45rem;
+  font-size: clamp(0.96rem, 1.1vw, 1.14rem);
+  line-height: 1.25;
   font-weight: 700;
-  margin: 6px 0 2px;
+  margin: 6px 0 4px;
   font-family: 'JetBrains Mono', monospace;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .kpi-sub {
@@ -690,7 +695,7 @@ tbody tr:hover { background: #f8fbff; }
 
 /* Anexo 01 Grid */
 .anexo01-grid {
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
   margin-bottom: 4px;
 }
 
