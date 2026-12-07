@@ -96,7 +96,18 @@
     if (f.orgao !== 'Todos') {
       const itemOrgaoKey = na(item.codigo_orgao) !== 'NA' ? na(item.codigo_orgao) : na(item.descricao_orgao || item.orgao);
       const itemOrgaoDesc = na(item.descricao_orgao || item.orgao);
-      if (itemOrgaoKey !== f.orgao && itemOrgaoDesc !== f.orgao) return false;
+      const directMatch = itemOrgaoKey === f.orgao || itemOrgaoDesc === f.orgao;
+      if (!directMatch) {
+        // Para registros PNCP (cujo codigo_orgao é CNPJ de 14 dígitos), cruza pelo nome normalizado do Órgão SIOP
+        const selectedDesc = state.orgaoDescByCode?.[f.orgao];
+        const norm = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+        if (selectedDesc && /^\d{14}$/.test(itemOrgaoKey)) {
+          const core = norm(selectedDesc).replace(/^ministerio d[aeo]s?\s+/, '').trim();
+          if (!core || !norm(itemOrgaoDesc).includes(core)) return false;
+        } else {
+          return false;
+        }
+      }
     }
     if (f.tematica !== 'Todas' && item.tematica && item.tematica !== f.tematica) return false;
     if (checkInstrument && f.instrumento !== 'Todos' && item.instrumento && item.instrumento !== f.instrumento) return false;
@@ -117,21 +128,24 @@
 
   function populateOrgaoSelectors() {
     const orgaoMap = new Map();
+    state.orgaoDescByCode = {};
     const addOrgao = (r) => {
       if (!isFederal(r)) return;
       const desc = na(r.descricao_orgao || r.orgao);
       const cod = na(r.codigo_orgao);
       if (desc === 'NA' && cod === 'NA') return;
+      if (/^\d{14}$/.test(cod)) return; // Nunca misturar CNPJ de 14 dígitos do PNCP no combo SIOP
       const key = cod !== 'NA' ? cod : desc;
       if (!orgaoMap.has(key)) {
         orgaoMap.set(key, cod !== 'NA' && desc !== 'NA' ? `${cod} — ${desc}` : desc);
+        if (desc !== 'NA') state.orgaoDescByCode[key] = desc;
       }
     };
 
+    // Apenas órgãos orçamentários oficiais (SIOP) para manter a lista limpa e consistente
     (state.data?.orcamento || []).forEach(addOrgao);
-    (state.data?.contratacoes || []).forEach(addOrgao);
 
-    const sorted = [...orgaoMap.entries()].sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'));
+    const sorted = [...orgaoMap.entries()].sort((a, b) => a[0].localeCompare(b[0], 'pt-BR', { numeric: true }));
     const targets = [el('filterOrgao'), el('detalhamentoOrgaoFilter')].filter(Boolean);
 
     targets.forEach((sel) => {
