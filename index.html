@@ -27,6 +27,7 @@
       <div class="topbar-actions">
         <a class="btn btn-outline" href="infografico.html">Infográfico (IA Agêntica)</a>
         <a class="btn btn-outline" href="tutorial.html">Vídeo Tutorial</a>
+        <button class="btn btn-outline" id="btnPrintPdf" type="button">Imprimir / PDF</button>
         <button class="btn btn-outline" id="btnGlossary" type="button">Glossário</button>
         <a class="btn btn-primary" href="#relatorios" id="btnGoReports">Relatórios Diários</a>
       </div>
@@ -55,14 +56,14 @@
       <div class="filter-group">
         <label for="filterAno">Ano (2020–2026)</label>
         <select id="filterAno">
-          <option value="Todos">Todos (2020–2026)</option>
-          <option value="2026">2026</option>
+          <option value="2026" selected>2026 (Vigente)</option>
           <option value="2025">2025</option>
           <option value="2024">2024</option>
           <option value="2023">2023</option>
           <option value="2022">2022</option>
           <option value="2021">2021</option>
           <option value="2020">2020</option>
+          <option value="Todos">Todos (2020–2026 Acumulado)</option>
         </select>
       </div>
       <div class="filter-group">
@@ -103,6 +104,13 @@
       <div class="filter-group filter-search">
         <label for="filterSearch">Busca livre</label>
         <input type="search" id="filterSearch" placeholder="Órgão, UO, ação, função, CNPJ, objeto..." />
+      </div>
+      <div class="filter-group">
+        <label for="filterSemDivida">Recorte Fiscal (GND 6)</label>
+        <select id="filterSemDivida">
+          <option value="todos">Orçamento Total (com GND 6)</option>
+          <option value="sem_gnd6">Sem Amortização da Dívida (GND 6)</option>
+        </select>
       </div>
       <div class="filter-actions">
         <button class="btn btn-ghost" id="btnResetFilters" type="button">Limpar</button>
@@ -146,6 +154,7 @@
           </div>
         </div>
         <div class="kpi-grid anexo01-grid" id="kpiVisaoGeral"></div>
+        <div class="pipeline-strip" id="executionPipeline"></div>
       </div>
 
       <div class="charts-grid two-col">
@@ -172,7 +181,7 @@
         <div class="card-header">
           <div>
             <h3>Detalhamento Orçamentário Federal (2020–2026)</h3>
-            <p class="card-desc">Classificação completa por Órgão Orçamentário, Unidade Orçamentária (UO), Ação, Função, Subfunção, Resultado Primário (RP) e GND. Fonte: SIOP / MPO. Campos ausentes na origem são exibidos como <code>NA</code>.</p>
+            <p class="card-desc">Classificação completa por Órgão Orçamentário, Unidade Orçamentária (UO), Ação, Função, Subfunção, Resultado Primário (RP) e GND. Fonte: SIOP / MPO. Campos ausentes na origem são exibidos como <code>NA</code>. <strong id="detalhamentoCount"></strong></p>
           </div>
           <div class="mode-toggle-group">
             <div class="inline-filter">
