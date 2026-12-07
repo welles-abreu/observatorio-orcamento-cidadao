@@ -651,7 +651,7 @@ def fetch_siconfi_rreo_uniao(exercicio: int) -> tuple[list[dict[str, Any]], str]
 
 
 def parse_siconfi_uniao_anexo01(items: list[dict[str, Any]]) -> dict[str, float] | None:
-    """Extrai os totais de despesa da União no RREO Anexo 01 do SICONFI."""
+    """Extrai os totais de despesa (Exceto Intra e Refinanciamento) da União no RREO Anexo 01 do SICONFI."""
     if not items:
         return None
     totals = {
@@ -660,6 +660,7 @@ def parse_siconfi_uniao_anexo01(items: list[dict[str, Any]]) -> dict[str, float]
         "empenhado": 0.0,
         "liquidado": 0.0,
         "pago": 0.0,
+        "refinanciamento_empenhado": 0.0,
     }
     for row in items:
         cod_conta = (row.get("cod_conta") or "").strip()
@@ -677,6 +678,8 @@ def parse_siconfi_uniao_anexo01(items: list[dict[str, Any]]) -> dict[str, float]
                 totals["liquidado"] = valor
             elif "DESPESAS PAGAS" in coluna and ("ATÉ O BIMESTRE" in coluna or "ATE O BIMESTRE" in coluna):
                 totals["pago"] = valor
+        elif "refinanciamento" in conta_low and "DESPESAS EMPENHADAS" in coluna and ("ATÉ O BIMESTRE" in coluna or "ATE O BIMESTRE" in coluna):
+            totals["refinanciamento_empenhado"] = valor
     if all(v == 0.0 for v in totals.values()):
         return None
     return {k: round(v, 2) for k, v in totals.items()}
@@ -729,7 +732,31 @@ def audit_cross_sources(
     if siconfi_totals and siop_ref:
         siop_emp = to_float(siop_ref.get("empenhado"))
         siconfi_emp = siconfi_totals["empenhado"]
+        siconfi_refin = siconfi_totals.get("refinanciamento_empenhado", 0.0)
+        siconfi_com_refin = round(siconfi_emp + siconfi_refin, 2)
+
+        # Consulta SIOP Intra-Orçamentárias (Modalidade 91) para conciliação contábil exata
+        siop_intra = 0.0
+        q_intra = f"""
+        PREFIX loa: <http://vocab.e.gov.br/2013/09/loa#>
+        PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+        SELECT (SUM(xsd:decimal(?emp)) AS ?empIntra)
+        WHERE {{
+          GRAPH <http://orcamento.dados.gov.br/{target_year}/> {{
+            ?i a loa:ItemDespesa ;
+               loa:temModalidadeAplicacao [ loa:codigo "91" ] ;
+               loa:valorEmpenhado ?emp .
+          }}
+        }}
+        """
+        intra_rows, _ = query_siop_sparql(q_intra)
+        if intra_rows:
+            siop_intra = to_float(intra_rows[0].get("empIntra"))
+
+        siop_exceto_intra = round(siop_emp - siop_intra, 2)
         diff_emp = round(((siconfi_emp - siop_emp) / siop_emp) * 100, 2) if siop_emp > 0 else None
+        diff_conciliada = round(((siconfi_com_refin - siop_exceto_intra) / siop_exceto_intra) * 100, 4) if siop_exceto_intra > 0 else None
+
         comparacao_siop_siconfi = {
             "fonte_primaria": SIOP_FONTE,
             "fonte_auditoria_externa": "SICONFI / Tesouro Nacional (União id_ente=1, RREO Anexo 01)",
@@ -738,12 +765,17 @@ def audit_cross_sources(
             "siop_dotacao_atualizada": to_float(siop_ref.get("dotacao_atualizada")),
             "siconfi_dotacao_atualizada": siconfi_totals["dotacao_atualizada"],
             "siop_empenhado": round(siop_emp, 2),
+            "siop_intra_mod91": round(siop_intra, 2),
+            "siop_exceto_intra": siop_exceto_intra,
             "siconfi_empenhado": round(siconfi_emp, 2),
+            "siconfi_refinanciamento": round(siconfi_refin, 2),
+            "siconfi_com_refinanciamento": siconfi_com_refin,
             "siop_liquidado": to_float(siop_ref.get("liquidado")),
             "siconfi_liquidado": siconfi_totals["liquidado"],
             "siop_pago": to_float(siop_ref.get("pago")),
             "siconfi_pago": siconfi_totals["pago"],
             "diferenca_empenhado_pct": diff_emp,
+            "diferenca_conciliada_pct": diff_conciliada,
             "status": "ok",
         }
 
