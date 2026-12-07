@@ -109,7 +109,7 @@
         }
       }
     }
-    if (f.tematica !== 'Todas' && item.tematica && item.tematica !== f.tematica) return false;
+    if (f.tematica !== 'Todas' && na(item.tematica) !== f.tematica) return false;
     if (checkInstrument && f.instrumento !== 'Todos' && item.instrumento && item.instrumento !== f.instrumento) return false;
     if (f.search) {
       const hay = JSON.stringify(item).toLowerCase();
@@ -127,10 +127,14 @@
   }
 
   function populateOrgaoSelectors() {
+    const selectedAno = el('filterAno')?.value || 'Todos';
+    const baseRows = (state.data?.orcamento || []).filter(
+      (r) => isFederal(r) && (selectedAno === 'Todos' || String(r.ano) === selectedAno)
+    );
+
     const orgaoMap = new Map();
     state.orgaoDescByCode = {};
     const addOrgao = (r) => {
-      if (!isFederal(r)) return;
       const desc = na(r.descricao_orgao || r.orgao);
       const cod = na(r.codigo_orgao);
       if (desc === 'NA' && cod === 'NA') return;
@@ -142,8 +146,8 @@
       }
     };
 
-    // Apenas órgãos orçamentários oficiais (SIOP) para manter a lista limpa e consistente
-    (state.data?.orcamento || []).forEach(addOrgao);
+    // Apenas órgãos orçamentários oficiais (SIOP) do recorte de ano ativo
+    baseRows.forEach(addOrgao);
 
     const sorted = [...orgaoMap.entries()].sort((a, b) => a[0].localeCompare(b[0], 'pt-BR', { numeric: true }));
     const targets = [el('filterOrgao'), el('detalhamentoOrgaoFilter')].filter(Boolean);
@@ -157,16 +161,16 @@
         opt.textContent = label;
         sel.appendChild(opt);
       });
-      if (prev && orgaoMap.has(prev)) sel.value = prev;
+      sel.value = prev && orgaoMap.has(prev) ? prev : 'Todos';
     });
 
-    // Populate Função, RP, and GND selectors in Tab 2
+    // Populate Função, RP, and GND selectors in Tab 2 com base nos registros disponíveis
     const fillDim = (selId, defaultLabel, codeKey, descKey) => {
       const sel = el(selId);
       if (!sel) return;
       const prev = sel.value;
       const map = new Map();
-      (state.data?.orcamento || []).forEach((r) => {
+      baseRows.forEach((r) => {
         const c = na(r[codeKey]);
         const d = na(r[descKey]);
         if (c === 'NA' && d === 'NA') return;
@@ -181,7 +185,7 @@
         opt.textContent = lbl;
         sel.appendChild(opt);
       });
-      if (prev && map.has(prev)) sel.value = prev;
+      sel.value = prev && map.has(prev) ? prev : 'Todas';
     };
 
     fillDim('detalhamentoFuncaoFilter', 'Todas as Funções', 'codigo_funcao', 'descricao_funcao');
@@ -1007,6 +1011,9 @@
   ['filterAno', 'filterOrgao', 'filterTematica', 'filterInstrumento', 'filterSemDivida'].forEach((id) => {
     if (!el(id)) return;
     el(id).addEventListener('change', () => {
+      if (id === 'filterAno') {
+        populateOrgaoSelectors();
+      }
       if (id === 'filterOrgao' && el('detalhamentoOrgaoFilter')) {
         el('detalhamentoOrgaoFilter').value = el('filterOrgao').value;
       }
@@ -1032,6 +1039,7 @@
 
   el('btnResetFilters').addEventListener('click', () => {
     el('filterAno').value = '2026';
+    populateOrgaoSelectors();
     el('filterOrgao').value = 'Todos';
     if (el('detalhamentoOrgaoFilter')) el('detalhamentoOrgaoFilter').value = 'Todos';
     if (el('detalhamentoFuncaoFilter')) el('detalhamentoFuncaoFilter').value = 'Todas';
