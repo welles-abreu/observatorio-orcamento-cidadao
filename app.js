@@ -592,51 +592,48 @@
       ? state.data.comparativo_siop_siconfi
       : [];
 
-    const siopExt = audit?.comparacao_externa_siop;
+    const siopCmp = audit?.comparacao_siop_siconfi;
+    const internalSiop = audit?.consistencia_interna_siop || [];
     if (siopBadge) {
-      if (siopExt && siopExt.status === 'ok') {
-        siopBadge.innerHTML = `<span class="status-badge status-ok">SIOP ${esc(siopExt.exercicio_comparado)}: SIOP ${fmtBRL(siopExt.siop_empenhado)} × SICONFI ${fmtBRL(siopExt.siconfi_empenhado)} (${siopExt.diferenca_pct ?? 0}%)</span>`;
+      if (siopCmp && siopCmp.status === 'ok') {
+        const diffShow = siopCmp.diferenca_conciliada_pct ?? siopCmp.diferenca_empenhado_pct ?? 0;
+        siopBadge.innerHTML = `<span class="status-badge status-ok">SIOP ${esc(siopCmp.exercicio_comparado)} × SICONFI (Conciliado): ${diffShow}% de divergência</span>`;
       } else if (comparativoList.length) {
         siopBadge.innerHTML = `<span class="status-badge status-ok">${comparativoList.length} exercícios comparados (SIOP × SICONFI União)</span>`;
       } else {
-        siopBadge.innerHTML = `<span class="status-badge status-na">SIOP SPARQL: ${esc(siopExt?.status || 'aguardando execução diária')}</span>`;
+        siopBadge.innerHTML = `<span class="status-badge status-na">SIOP × SICONFI: ${esc(siopCmp?.status || 'aguardando execução diária')}</span>`;
       }
     }
 
     const rowsToRender = [];
-    if (comparativoList.length) {
-      comparativoList.forEach((c) => {
+    if (siopCmp && siopCmp.status === 'ok') {
+      if (siopCmp.siop_exceto_intra != null && siopCmp.siconfi_com_refinanciamento != null) {
         rowsToRender.push({
-          chave: `${na(c.ano || c.exercicio)} · ${na(c.indicador || 'Empenhado Total União')}`,
-          fonte: na(c.fonte || 'SIOP SPARQL × SICONFI União'),
-          siop: c.valor_siop ?? c.siop_empenhado,
-          siconfi: c.valor_siconfi ?? c.siconfi_empenhado,
-          diff: c.diferenca_pct,
-          status: na(c.status || 'conferido'),
+          chave: `${na(siopCmp.exercicio_comparado)} · Conciliação Contábil (Exceto Intra + Refinanciamento)`,
+          fonte: 'SIOP SPARQL (MPO) × SICONFI RREO Anexo 01 (STN)',
+          siop: siopCmp.siop_exceto_intra,
+          siconfi: siopCmp.siconfi_com_refinanciamento,
+          diff: siopCmp.diferenca_conciliada_pct,
+          status: Math.abs(siopCmp.diferenca_conciliada_pct ?? 99) <= 0.1 ? 'consistente' : 'atencao',
         });
-      });
-    } else if (siopExt && (siopExt.siop_empenhado != null || siopExt.siconfi_empenhado != null)) {
+      }
       rowsToRender.push({
-        chave: `${na(siopExt.exercicio_comparado)} · Empenhado Total União`,
-        fonte: na(siopExt.fonte_externa || 'SIOP SPARQL × SICONFI União'),
-        siop: siopExt.siop_empenhado,
-        siconfi: siopExt.siconfi_empenhado,
-        diff: siopExt.diferenca_pct,
-        status: na(siopExt.status),
+        chave: `${na(siopCmp.exercicio_comparado)} · Empenhado Bruto SIOP × Exceto Intra SICONFI`,
+        fonte: 'SIOP SPARQL (MPO) × SICONFI RREO Anexo 01 (STN)',
+        siop: siopCmp.siop_empenhado,
+        siconfi: siopCmp.siconfi_empenhado,
+        diff: siopCmp.diferenca_empenhado_pct,
+        status: 'ok',
       });
     }
 
-    // Also include Federal internal SICONFI consistency checks if present
-    const federalInternal = (audit?.consistencia_interna_siconfi || []).filter((c) =>
-      String(c.chave || '').toLowerCase().includes('federal') || String(c.chave || '').toLowerCase().includes('uniao')
-    );
-    federalInternal.forEach((c) => {
+    internalSiop.forEach((c) => {
       rowsToRender.push({
-        chave: `${na(c.chave)} · Consistência SICONFI União`,
-        fonte: 'SICONFI RREO Anexo 02 (União)',
-        siop: null,
-        siconfi: c.total_controle_siconfi,
-        diff: c.divergencia_pct,
+        chave: `${na(c.ano)} · Consistência Interna (Resumo × Funções × Subfunções)`,
+        fonte: 'SIOP / MPO (SPARQL Oficial)',
+        siop: c.resumo_empenhado,
+        siconfi: c.soma_funcoes_empenhado,
+        diff: c.divergencia_funcao_pct,
         status: na(c.status),
       });
     });
@@ -803,7 +800,10 @@
 
       const audit = state.data.metadata?.auditoria_fontes;
       if (el('auditSummaryField')) {
-        const siopSt = audit?.comparacao_externa_siop?.status === 'ok' ? 'SIOP × SICONFI conferido' : 'SIOP + SICONFI União + PNCP';
+        const cmp = audit?.comparacao_siop_siconfi;
+        const siopSt = cmp?.status === 'ok'
+          ? `SIOP × SICONFI ${cmp.exercicio_comparado} conciliado (${cmp.diferenca_conciliada_pct ?? cmp.diferenca_empenhado_pct ?? 0}%)`
+          : 'SIOP + SICONFI União + PNCP';
         el('auditSummaryField').textContent = siopSt;
       }
 
