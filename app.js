@@ -30,6 +30,29 @@
     return Number.isNaN(n) ? null : n;
   };
 
+  const fmtCompactBRL = (v) => {
+    const n = Number(v);
+    if (Number.isNaN(n) || n === 0) return 'R$ 0';
+    const abs = Math.abs(n);
+    if (abs >= 1e12) return `R$ ${(n / 1e12).toFixed(2).replace('.', ',')} tri`;
+    if (abs >= 1e9) return `R$ ${(n / 1e9).toFixed(1).replace('.', ',')} bi`;
+    if (abs >= 1e6) return `R$ ${(n / 1e6).toFixed(1).replace('.', ',')} mi`;
+    return `R$ ${Math.round(n).toLocaleString('pt-BR')}`;
+  };
+
+  const chartMoneyScale = {
+    ticks: { callback: (val) => fmtCompactBRL(val) },
+  };
+
+  const chartTooltipBRL = {
+    callbacks: {
+      label: (ctx) => {
+        const v = ctx.parsed?.y ?? ctx.parsed?.x ?? ctx.parsed;
+        return `${ctx.dataset?.label || ctx.label || ''}: ${fmtBRL(v)}`;
+      },
+    },
+  };
+
   const fmtBRL = (val) =>
     new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }).format(val || 0);
 
@@ -61,6 +84,7 @@
       orgao: el('filterOrgao').value,
       tematica: el('filterTematica').value,
       instrumento: el('filterInstrumento').value,
+      semDivida: el('filterSemDivida')?.value === 'sem_gnd6',
       search: el('filterSearch').value.trim().toLowerCase(),
     };
   }
@@ -68,6 +92,7 @@
   function matchesFilters(item, f, checkInstrument = false) {
     if (!isFederal(item)) return false;
     if (f.ano !== 'Todos' && item.ano && String(item.ano) !== f.ano) return false;
+    if (f.semDivida && String(item.codigo_gnd || '') === '6') return false;
     if (f.orgao !== 'Todos') {
       const itemOrgaoKey = na(item.codigo_orgao) !== 'NA' ? na(item.codigo_orgao) : na(item.descricao_orgao || item.orgao);
       const itemOrgaoDesc = na(item.descricao_orgao || item.orgao);
@@ -143,8 +168,9 @@
     let liq = sumNullable(rows, 'liquidado');
     let pag = sumNullable(rows, 'pago');
 
-    // If no organ/tematica/search filter is active and resumo_anual is provided, prefer resumo_anual totals
-    const noSubFilter = f.orgao === 'Todos' && f.tematica === 'Todas' && !f.search;
+    // If no organ/tematica/search/semDivida filter is active and resumo_anual is provided, prefer full-universe totals
+    const noSubFilter = f.orgao === 'Todos' && f.tematica === 'Todas' && !f.semDivida && !f.search;
+    let universoLabel = `${rows.length} registros (detalhamento)`;
     if (resumoAnualRaw && resumoAnualRaw.length && noSubFilter) {
       const filteredResumo = f.ano === 'Todos'
         ? resumoAnualRaw
@@ -162,6 +188,7 @@
         if (rEmp !== null) emp = rEmp;
         if (rLiq !== null) liq = rLiq;
         if (rPag !== null) pag = rPag;
+        universoLabel = f.ano === 'Todos' ? 'Universo integral da União (2020–2026)' : `Universo integral da União (${f.ano})`;
       }
     }
 
@@ -179,7 +206,7 @@
       <div class="kpi-card kpi-despesa">
         <div class="kpi-label">Dotação Atualizada</div>
         <div class="kpi-value">${fmtBRLOrNA(dotAtu)}</div>
-        <div class="kpi-sub">${rows.length} registros SIOP</div>
+        <div class="kpi-sub">${esc(universoLabel)}</div>
       </div>
       <div class="kpi-card kpi-despesa">
         <div class="kpi-label">Empenhado</div>
@@ -197,6 +224,32 @@
         <div class="kpi-sub">${liq && pag !== null ? fmtPct(pag, liq) + ' do liquidado' : 'Desembolso financeiro'}</div>
       </div>
     `;
+
+    const pipeEl = el('executionPipeline');
+    if (pipeEl) {
+      const pctEmp = dotAtu > 0 ? Math.min(100, (emp / dotAtu) * 100) : 0;
+      const pctLiq = emp > 0 ? Math.min(100, (liq / emp) * 100) : 0;
+      const pctPag = liq > 0 && pag !== null ? Math.min(100, (pag / liq) * 100) : 0;
+      const saldoLiq = emp !== null && liq !== null ? Math.max(0, emp - liq) : 0;
+      pipeEl.innerHTML = `
+        <div class="pipe-item">
+          <div class="pipe-top"><span>Empenhado / Dotação</span><span>${pctEmp.toFixed(1).replace('.', ',')}%</span></div>
+          <div class="pipe-bar"><div class="pipe-fill" style="width:${pctEmp.toFixed(1)}%"></div></div>
+        </div>
+        <div class="pipe-item">
+          <div class="pipe-top"><span>Liquidado / Empenhado</span><span>${pctLiq.toFixed(1).replace('.', ',')}%</span></div>
+          <div class="pipe-bar"><div class="pipe-fill green" style="width:${pctLiq.toFixed(1)}%"></div></div>
+        </div>
+        <div class="pipe-item">
+          <div class="pipe-top"><span>Pago / Liquidado</span><span>${pctPag.toFixed(1).replace('.', ',')}%</span></div>
+          <div class="pipe-bar"><div class="pipe-fill amber" style="width:${pctPag.toFixed(1)}%"></div></div>
+        </div>
+        <div class="pipe-item">
+          <div class="pipe-top"><span>Saldo a Liquidar (RP potencial)</span><span>${fmtCompactBRL(saldoLiq)}</span></div>
+          <div class="pipe-bar"><div class="pipe-fill amber" style="width:${Math.min(100, 100 - pctLiq).toFixed(1)}%"></div></div>
+        </div>
+      `;
+    }
 
     // Annual Evolution Chart (2020-2026)
     let annualSeries = [];
@@ -243,7 +296,12 @@
         labels: annualSeries.map((a) => String(a.ano)),
         datasets: evolDatasets,
       },
-      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: { y: chartMoneyScale },
+        plugins: { legend: { position: 'bottom' }, tooltip: chartTooltipBRL },
+      },
     });
 
     // Top Órgãos Federais
@@ -260,12 +318,22 @@
         labels: topOrgaos.map((x) => x[0].slice(0, 36)),
         datasets: [{ label: 'Empenhado (R$)', data: topOrgaos.map((x) => x[1]), backgroundColor: '#0b4f6c' }],
       },
-      options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } },
+      options: {
+        indexAxis: 'y',
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: { x: chartMoneyScale },
+        plugins: { legend: { display: false }, tooltip: chartTooltipBRL },
+      },
     });
   }
 
   function renderDetalhamento(f) {
     const rows = getFederalOrcamentoRows(f);
+    const countEl = el('detalhamentoCount');
+    if (countEl) {
+      countEl.textContent = `(Exibindo ${Math.min(rows.length, 200)} de ${rows.length} registros)`;
+    }
     const tbody = el('tbodyDetalhamento');
     if (!tbody) return;
     if (!rows.length) {
@@ -845,7 +913,8 @@
     window.location.hash = 'relatorios';
   });
 
-  ['filterAno', 'filterOrgao', 'filterTematica', 'filterInstrumento'].forEach((id) => {
+  ['filterAno', 'filterOrgao', 'filterTematica', 'filterInstrumento', 'filterSemDivida'].forEach((id) => {
+    if (!el(id)) return;
     el(id).addEventListener('change', () => {
       if (id === 'filterOrgao' && el('detalhamentoOrgaoFilter')) {
         el('detalhamentoOrgaoFilter').value = el('filterOrgao').value;
@@ -864,14 +933,19 @@
   el('filterSearch').addEventListener('input', renderAll);
 
   el('btnResetFilters').addEventListener('click', () => {
-    el('filterAno').value = 'Todos';
+    el('filterAno').value = '2026';
     el('filterOrgao').value = 'Todos';
     if (el('detalhamentoOrgaoFilter')) el('detalhamentoOrgaoFilter').value = 'Todos';
     el('filterTematica').value = 'Todas';
     el('filterInstrumento').value = 'Todos';
+    if (el('filterSemDivida')) el('filterSemDivida').value = 'todos';
     el('filterSearch').value = '';
     renderAll();
   });
+
+  if (el('btnPrintPdf')) {
+    el('btnPrintPdf').addEventListener('click', () => window.print());
+  }
 
   document.querySelectorAll('.severity-filters .chip').forEach((chip) => {
     chip.addEventListener('click', () => {
