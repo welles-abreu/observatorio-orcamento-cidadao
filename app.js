@@ -145,6 +145,34 @@
       });
       if (prev && orgaoMap.has(prev)) sel.value = prev;
     });
+
+    // Populate Função, RP, and GND selectors in Tab 2
+    const fillDim = (selId, defaultLabel, codeKey, descKey) => {
+      const sel = el(selId);
+      if (!sel) return;
+      const prev = sel.value;
+      const map = new Map();
+      (state.data?.orcamento || []).forEach((r) => {
+        const c = na(r[codeKey]);
+        const d = na(r[descKey]);
+        if (c === 'NA' && d === 'NA') return;
+        const k = c !== 'NA' ? c : d;
+        if (!map.has(k)) map.set(k, c !== 'NA' && d !== 'NA' ? `${c} — ${d}` : (d !== 'NA' ? d : c));
+      });
+      const items = [...map.entries()].sort((a, b) => a[0].localeCompare(b[0], 'pt-BR', { numeric: true }));
+      sel.innerHTML = `<option value="Todas">${defaultLabel}</option>`;
+      items.forEach(([k, lbl]) => {
+        const opt = document.createElement('option');
+        opt.value = k;
+        opt.textContent = lbl;
+        sel.appendChild(opt);
+      });
+      if (prev && map.has(prev)) sel.value = prev;
+    };
+
+    fillDim('detalhamentoFuncaoFilter', 'Todas as Funções', 'codigo_funcao', 'descricao_funcao');
+    fillDim('detalhamentoRpFilter', 'Todos os RPs', 'codigo_rp', 'descricao_rp');
+    fillDim('detalhamentoGndFilter', 'Todos os GNDs', 'codigo_gnd', 'descricao_gnd');
   }
 
   function getFederalOrcamentoRows(f) {
@@ -328,8 +356,57 @@
     });
   }
 
+  function getSortedDetalhamentoRows(f) {
+    let rows = getFederalOrcamentoRows(f);
+    const fnFilter = el('detalhamentoFuncaoFilter')?.value;
+    const rpFilter = el('detalhamentoRpFilter')?.value;
+    const gndFilter = el('detalhamentoGndFilter')?.value;
+    const localSearch = (el('detalhamentoSearch')?.value || '').trim().toLowerCase();
+
+    if (fnFilter && fnFilter !== 'Todas' && fnFilter !== 'Todos') {
+      rows = rows.filter((r) => na(r.codigo_funcao) === fnFilter || na(r.descricao_funcao) === fnFilter);
+    }
+    if (rpFilter && rpFilter !== 'Todas' && rpFilter !== 'Todos') {
+      rows = rows.filter((r) => na(r.codigo_rp) === rpFilter || na(r.descricao_rp) === rpFilter);
+    }
+    if (gndFilter && gndFilter !== 'Todas' && gndFilter !== 'Todos') {
+      rows = rows.filter((r) => na(r.codigo_gnd) === gndFilter || na(r.descricao_gnd) === gndFilter);
+    }
+    if (localSearch) {
+      rows = rows.filter((r) => JSON.stringify(r).toLowerCase().includes(localSearch));
+    }
+
+    const cmpStr = (a, b) => String(a || 'ZZZ').localeCompare(String(b || 'ZZZ'), 'pt-BR', { numeric: true });
+    const sortMode = el('detalhamentoSort')?.value || 'orgao_asc';
+
+    return [...rows].sort((a, b) => {
+      if (sortMode === 'dotacao_desc') return (Number(b.dotacao_atualizada) || 0) - (Number(a.dotacao_atualizada) || 0);
+      if (sortMode === 'empenhado_desc') return (Number(b.empenhado) || 0) - (Number(a.empenhado) || 0);
+      if (sortMode === 'uo_asc') {
+        return cmpStr(a.codigo_uo, b.codigo_uo) || cmpStr(a.codigo_orgao, b.codigo_orgao) || cmpStr(a.codigo_acao, b.codigo_acao);
+      }
+      if (sortMode === 'acao_asc') {
+        return cmpStr(a.codigo_acao, b.codigo_acao) || cmpStr(a.codigo_orgao, b.codigo_orgao) || cmpStr(a.codigo_uo, b.codigo_uo);
+      }
+      if (sortMode === 'funcao_asc') {
+        return cmpStr(a.codigo_funcao, b.codigo_funcao) || cmpStr(a.codigo_subfuncao, b.codigo_subfuncao) || cmpStr(a.codigo_orgao, b.codigo_orgao);
+      }
+      // Padrão: ordem crescente lógica pelo código do órgão -> UO -> Ação -> Função -> Subfunção -> RP -> GND -> Ano
+      return (
+        cmpStr(a.codigo_orgao, b.codigo_orgao) ||
+        cmpStr(a.codigo_uo, b.codigo_uo) ||
+        cmpStr(a.codigo_acao, b.codigo_acao) ||
+        cmpStr(a.codigo_funcao, b.codigo_funcao) ||
+        cmpStr(a.codigo_subfuncao, b.codigo_subfuncao) ||
+        cmpStr(a.codigo_rp, b.codigo_rp) ||
+        cmpStr(a.codigo_gnd, b.codigo_gnd) ||
+        (Number(a.ano) || 0) - (Number(b.ano) || 0)
+      );
+    });
+  }
+
   function renderDetalhamento(f) {
-    const rows = getFederalOrcamentoRows(f);
+    const rows = getSortedDetalhamentoRows(f);
     const countEl = el('detalhamentoCount');
     if (countEl) {
       countEl.textContent = `(Exibindo ${Math.min(rows.length, 200)} de ${rows.length} registros)`;
@@ -930,12 +1007,24 @@
     });
   }
 
+  ['detalhamentoFuncaoFilter', 'detalhamentoRpFilter', 'detalhamentoGndFilter', 'detalhamentoSort'].forEach((id) => {
+    if (el(id)) el(id).addEventListener('change', () => renderDetalhamento(getFilters()));
+  });
+  if (el('detalhamentoSearch')) {
+    el('detalhamentoSearch').addEventListener('input', () => renderDetalhamento(getFilters()));
+  }
+
   el('filterSearch').addEventListener('input', renderAll);
 
   el('btnResetFilters').addEventListener('click', () => {
     el('filterAno').value = '2026';
     el('filterOrgao').value = 'Todos';
     if (el('detalhamentoOrgaoFilter')) el('detalhamentoOrgaoFilter').value = 'Todos';
+    if (el('detalhamentoFuncaoFilter')) el('detalhamentoFuncaoFilter').value = 'Todas';
+    if (el('detalhamentoRpFilter')) el('detalhamentoRpFilter').value = 'Todas';
+    if (el('detalhamentoGndFilter')) el('detalhamentoGndFilter').value = 'Todas';
+    if (el('detalhamentoSort')) el('detalhamentoSort').value = 'orgao_asc';
+    if (el('detalhamentoSearch')) el('detalhamentoSearch').value = '';
     el('filterTematica').value = 'Todas';
     el('filterInstrumento').value = 'Todos';
     if (el('filterSemDivida')) el('filterSemDivida').value = 'todos';
@@ -967,7 +1056,7 @@
   el('btnCloseGlossary').addEventListener('click', () => el('glossaryModal').close());
 
   el('btnExportDetalhamento').addEventListener('click', () =>
-    exportCSV('siop_federal_detalhamento_2020_2026.csv', getFederalOrcamentoRows(getFilters()))
+    exportCSV('siop_federal_detalhamento_2020_2026.csv', getSortedDetalhamentoRows(getFilters()))
   );
   el('btnExportFuncoes').addEventListener('click', () =>
     exportCSV(`siop_federal_${state.funcMode}_2020_2026.csv`, state.lastConsolidatedRows)
