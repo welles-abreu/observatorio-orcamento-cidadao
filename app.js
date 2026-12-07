@@ -935,8 +935,8 @@
   async function init() {
     try {
       const [dashResp, repResp] = await Promise.all([
-        fetch('data/dashboard_data.json'),
-        fetch('data/reports_index.json'),
+        fetch('data/dashboard_data.json', { cache: 'no-store' }),
+        fetch('data/reports_index.json', { cache: 'no-store' }),
       ]);
       state.data = await dashResp.json();
       state.reports = await repResp.json();
@@ -965,7 +965,7 @@
       if (el('auditSummaryField')) {
         const cmp = audit?.comparacao_siop_siconfi;
         const siopSt = cmp?.status === 'ok'
-          ? `SIOP × SICONFI ${cmp.exercicio_comparado} conciliado (${cmp.diferenca_conciliada_pct ?? cmp.diferenca_empenhado_pct ?? 0}%)`
+          ? `SIOP × SICONFI ${cmp.exercicio_comparado} conciliado (${cmp.diferenca_conciliada_pct ?? cmp.diferenca_empenhado_pct ?? 0}% de divergência)`
           : 'SIOP + SICONFI União + PNCP';
         el('auditSummaryField').textContent = siopSt;
       }
