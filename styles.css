@@ -780,3 +780,27 @@ tbody tr:hover { background: #f8fbff; }
   color: var(--text-muted);
   border: 1px solid var(--border);
 }
+
+/* Pipeline de Execução Orçamentária */
+.pipeline-strip {
+  margin-top: 14px;
+  padding: 12px 14px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+.pipe-item { font-size: 0.8rem; }
+.pipe-top { display: flex; justify-content: space-between; margin-bottom: 5px; font-weight: 600; }
+.pipe-bar { height: 7px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
+.pipe-fill { height: 100%; background: var(--primary); border-radius: 999px; }
+.pipe-fill.green { background: var(--accent); }
+.pipe-fill.amber { background: var(--warn); }
+
+@media print {
+  .filters-bar, .tabs-nav, .topbar-actions, .btn, .mode-toggle-group { display: none !important; }
+  body { background: #fff; }
+  .card { box-shadow: none; break-inside: avoid; }
+}
