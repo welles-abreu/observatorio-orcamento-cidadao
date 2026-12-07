@@ -11,6 +11,10 @@ permissions:
   pages: write
   id-token: write
 
+concurrency:
+  group: daily-update-pages
+  cancel-in-progress: false
+
 jobs:
   update-and-deploy:
     runs-on: ubuntu-latest
@@ -38,8 +42,8 @@ jobs:
           git add data/ reports/
           if ! git diff --staged --quiet; then
             git commit -m "chore: atualização diária de dados e relatório executivo ($(date -u +'%Y-%m-%d'))"
-            git pull --rebase origin main || true
-            git push
+            git pull --no-rebase -X theirs origin main || true
+            git push origin main
           else
             echo "Nenhuma alteração nos dados hoje."
           fi
