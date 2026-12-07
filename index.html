@@ -184,13 +184,48 @@
             <p class="card-desc">Classificação completa por Órgão Orçamentário, Unidade Orçamentária (UO), Ação, Função, Subfunção, Resultado Primário (RP) e GND. Fonte: SIOP / MPO. Campos ausentes na origem são exibidos como <code>NA</code>. <strong id="detalhamentoCount"></strong></p>
           </div>
           <div class="mode-toggle-group">
-            <div class="inline-filter">
-              <label for="detalhamentoOrgaoFilter">Órgão Federal:</label>
-              <select id="detalhamentoOrgaoFilter">
-                <option value="Todos">Todos os Órgãos Federais</option>
-              </select>
-            </div>
             <button class="btn btn-outline btn-sm" id="btnExportDetalhamento" type="button">Exportar CSV</button>
+          </div>
+        </div>
+        <div class="detalhamento-toolbar" aria-label="Seleção, ordenação e pesquisa no detalhamento">
+          <div class="filter-group">
+            <label for="detalhamentoOrgaoFilter">Órgão Orçamentário</label>
+            <select id="detalhamentoOrgaoFilter">
+              <option value="Todos">Todos os Órgãos Federais</option>
+            </select>
+          </div>
+          <div class="filter-group">
+            <label for="detalhamentoFuncaoFilter">Função Orçamentária</label>
+            <select id="detalhamentoFuncaoFilter">
+              <option value="Todas">Todas as Funções</option>
+            </select>
+          </div>
+          <div class="filter-group">
+            <label for="detalhamentoRpFilter">Resultado Primário (RP)</label>
+            <select id="detalhamentoRpFilter">
+              <option value="Todos">Todos os RPs</option>
+            </select>
+          </div>
+          <div class="filter-group">
+            <label for="detalhamentoGndFilter">GND</label>
+            <select id="detalhamentoGndFilter">
+              <option value="Todos">Todos os GNDs</option>
+            </select>
+          </div>
+          <div class="filter-group">
+            <label for="detalhamentoSort">Ordenação Lógica</label>
+            <select id="detalhamentoSort">
+              <option value="orgao_asc" selected>Cód. Órgão (Crescente)</option>
+              <option value="uo_asc">Cód. UO (Crescente)</option>
+              <option value="acao_asc">Cód. Ação (Crescente)</option>
+              <option value="funcao_asc">Cód. Função (Crescente)</option>
+              <option value="dotacao_desc">Dotação Atualizada (Maior)</option>
+              <option value="empenhado_desc">Empenhado (Maior)</option>
+            </select>
+          </div>
+          <div class="filter-group">
+            <label for="detalhamentoSearch">Pesquisa livre no detalhamento</label>
+            <input type="search" id="detalhamentoSearch" placeholder="Código, órgão, UO, ação, função, RP, GND..." />
           </div>
         </div>
         <div class="table-wrap">
