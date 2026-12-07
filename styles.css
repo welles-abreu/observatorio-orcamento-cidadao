@@ -799,6 +799,17 @@ tbody tr:hover { background: #f8fbff; }
 .pipe-fill.green { background: var(--accent); }
 .pipe-fill.amber { background: var(--warn); }
 
+.detalhamento-toolbar {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 10px;
+  padding: 12px 14px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin-bottom: 14px;
+}
+
 @media print {
   .filters-bar, .tabs-nav, .topbar-actions, .btn, .mode-toggle-group { display: none !important; }
   body { background: #fff; }
