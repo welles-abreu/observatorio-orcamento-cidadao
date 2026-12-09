@@ -14,6 +14,7 @@ import datetime as dt
 import io
 import json
 import os
+import re
 import time
 from collections import defaultdict
 from pathlib import Path
@@ -462,6 +463,17 @@ def collect_siop_federal(
     return resumo_anual, funcoes, subfuncoes, detalhamento, status_log
 
 
+def mask_cpf_lgpd(ni: Any) -> str:
+    """Mascara CPFs de 11 dígitos em niFornecedor para conformidade com a LGPD."""
+    if not ni:
+        return "Não informado no edital"
+    raw = str(ni).strip()
+    digits = re.sub(r"\D", "", raw)
+    if len(digits) == 11:
+        return f"***.{digits[3:6]}.{digits[6:9]}-**"
+    return raw
+
+
 def collect_pncp_federal(existing_data: dict[str, Any] | None) -> tuple[list[dict[str, Any]], dict[str, str]]:
     """Coleta contratações federais (esferaId == 'F') no PNCP alinhadas aos parâmetros do SIOP."""
     url = "https://pncp.gov.br/api/consulta/v1/contratacoes/publicacao"
@@ -524,7 +536,7 @@ def collect_pncp_federal(existing_data: dict[str, Any] | None) -> tuple[list[dic
                     "tematica": classify_theme(objeto, orgao_nome),
                     "objeto": objeto,
                     "favorecido_nome": item.get("nomeFornecedor") or "Em apuração / Ata PNCP",
-                    "favorecido_cnpj": item.get("niFornecedor") or "Não informado no edital",
+                    "favorecido_cnpj": mask_cpf_lgpd(item.get("niFornecedor")),
                     "valor_estimado": round(valor_est, 2),
                     "valor_contratado": round(valor_hom, 2),
                     "data_publicacao": (item.get("dataPublicacaoPncp") or TODAY)[:10],

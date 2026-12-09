@@ -4,13 +4,24 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Observatório Orçamentário Federal (2020–2026)</title>
+  <meta name="description" content="Painel público e apartidário de transparência do Orçamento Federal Brasileiro (2020–2026) no padrão SIOP, integrado a contratações públicas, convênios, emendas e auditoria SIOP × SICONFI." />
+  <meta name="author" content="Welles Matias de Abreu" />
+  <meta name="theme-color" content="#0b2545" />
+  <link rel="canonical" href="https://welles-abreu.github.io/observatorio-orcamento-cidadao/" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://welles-abreu.github.io/observatorio-orcamento-cidadao/" />
+  <meta property="og:locale" content="pt_BR" />
+  <meta property="og:title" content="Observatório Orçamentário Federal (2020–2026)" />
+  <meta property="og:description" content="Transparência do Orçamento Geral da União (2020–2026) com dados do SIOP, SICONFI, PNCP e emendas parlamentares." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css?v=20261207b" />
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js" integrity="sha384-NrKB+u6Ts6AtkIhwPixiKTzgSKNblyhlk0Sohlgar9UHUBzai/sgnNNWWd291xqt" crossorigin="anonymous"></script>
 </head>
 <body>
+  <a class="skip-link" href="#conteudo-principal">Ir para o conteúdo principal</a>
   <header class="topbar">
     <div class="container topbar-inner">
       <div>
@@ -119,18 +130,18 @@
   </section>
 
   <nav class="tabs-nav" aria-label="Seções do painel">
-    <div class="container tabs-inner">
-      <button class="tab-btn active" data-tab="visao_geral" type="button">1. Visão Geral (2020–2026)</button>
-      <button class="tab-btn" data-tab="detalhamento" type="button">2. Detalhamento Orçamentário</button>
-      <button class="tab-btn" data-tab="funcoes" type="button">3. Consolidado por Função &amp; Subfunção</button>
-      <button class="tab-btn" data-tab="contratacoes" type="button">4. Contratações Federais, Convênios, Diárias &amp; Consultorias</button>
-      <button class="tab-btn" data-tab="emendas" type="button">5. Emendas Parlamentares Federais (RP6/RP7/RP8)</button>
-      <button class="tab-btn" data-tab="cruzamentos" type="button">6. Análises Cruzadas &amp; Auditoria de Fontes</button>
-      <button class="tab-btn" data-tab="relatorios" type="button">7. Relatório Executivo Diário (7 Seções) &amp; Repositório</button>
+    <div class="container tabs-inner" role="tablist">
+      <button class="tab-btn active" data-tab="visao_geral" type="button" role="tab" aria-selected="true">1. Visão Geral (2020–2026)</button>
+      <button class="tab-btn" data-tab="detalhamento" type="button" role="tab" aria-selected="false">2. Detalhamento Orçamentário</button>
+      <button class="tab-btn" data-tab="funcoes" type="button" role="tab" aria-selected="false">3. Consolidado por Função &amp; Subfunção</button>
+      <button class="tab-btn" data-tab="contratacoes" type="button" role="tab" aria-selected="false">4. Contratações Federais, Convênios, Diárias &amp; Consultorias</button>
+      <button class="tab-btn" data-tab="emendas" type="button" role="tab" aria-selected="false">5. Emendas Parlamentares Federais (RP6/RP7/RP8)</button>
+      <button class="tab-btn" data-tab="cruzamentos" type="button" role="tab" aria-selected="false">6. Análises Cruzadas &amp; Auditoria de Fontes</button>
+      <button class="tab-btn" data-tab="relatorios" type="button" role="tab" aria-selected="false">7. Relatório Executivo Diário (7 Seções) &amp; Repositório</button>
     </div>
   </nav>
 
-  <main class="container main-content">
+  <main id="conteudo-principal" class="container main-content">
     <!-- TAB 1: VISÃO GERAL (SIOP 2020–2026) -->
     <section class="tab-panel active" id="tab-visao_geral">
       <div class="sphere-header-card">
@@ -141,8 +152,8 @@
         </div>
         <div class="source-links-box" id="siopSourceLinks">
           <span class="hint"><strong>Fonte Oficial:</strong></span>
-          <a class="source-link-pill" href="https://www1.siop.planejamento.gov.br/sparql/" target="_blank" rel="noopener">SIOP SPARQL Oficial (MPO) ↗</a>
-          <a class="source-link-pill" href="https://www.siop.planejamento.gov.br/" target="_blank" rel="noopener">Portal SIOP ↗</a>
+          <a class="source-link-pill" href="https://www1.siop.planejamento.gov.br/sparql/" target="_blank" rel="noopener noreferrer">SIOP SPARQL Oficial (MPO) ↗</a>
+          <a class="source-link-pill" href="https://www.siop.planejamento.gov.br/" target="_blank" rel="noopener noreferrer">Portal SIOP ↗</a>
         </div>
       </div>
 
@@ -475,7 +486,7 @@
             </div>
             <div class="report-actions">
               <button class="btn btn-outline btn-sm" id="btnCopyReportLink" type="button">Copiar Link Permanente</button>
-              <a class="btn btn-primary btn-sm" id="btnDownloadMd" href="#" target="_blank" rel="noopener">Abrir .MD no GitHub</a>
+              <a class="btn btn-primary btn-sm" id="btnDownloadMd" href="#" target="_blank" rel="noopener noreferrer">Abrir .MD no GitHub</a>
             </div>
           </div>
           <div class="report-body" id="reportBody"></div>

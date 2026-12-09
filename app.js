@@ -643,7 +643,7 @@
         <td><span class="pill">${esc(na(r.tematica))}</span></td>
         <td><strong>${esc(na(r.favorecido_nome || r.favorecido))}</strong><br><small class="hint">${esc(na(r.favorecido_cnpj))}</small></td>
         <td class="num">${fmtBRLOrNA(r.valor_contratado ?? r.valor)}</td>
-        <td>${r.link_oficial ? `<a href="${esc(r.link_oficial)}" target="_blank" rel="noopener">${esc(na(r.fonte))} ↗</a>` : esc(na(r.fonte))}</td>
+        <td>${r.link_oficial ? `<a href="${esc(r.link_oficial)}" target="_blank" rel="noopener noreferrer">${esc(na(r.fonte))} ↗</a>` : esc(na(r.fonte))}</td>
       </tr>`)
       .join('');
   }
@@ -881,17 +881,24 @@
 
     listEl.innerHTML = list
       .map((r) => `
-      <li class="report-item ${r.date === chosen.date ? 'active' : ''}" data-date="${esc(r.date)}">
+      <li class="report-item ${r.date === chosen.date ? 'active' : ''}" data-date="${esc(r.date)}" tabindex="0" role="button" aria-pressed="${r.date === chosen.date ? 'true' : 'false'}">
         <div class="report-item-date">${esc(r.date)}</div>
         <div class="report-item-sub">${esc(r.highlights?.achados_total || 0)} achados · ${esc(r.top_finding || '').slice(0, 62)}...</div>
       </li>`)
       .join('');
 
     listEl.querySelectorAll('.report-item').forEach((li) => {
-      li.addEventListener('click', () => {
+      const selectReport = () => {
         const d = li.getAttribute('data-date');
         window.location.hash = `relatorio/${d}`;
         renderReports(d);
+      };
+      li.addEventListener('click', selectReport);
+      li.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          selectReport();
+        }
       });
     });
 
@@ -903,7 +910,11 @@
 
   function switchTab(tabId) {
     state.activeTab = tabId;
-    document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === tabId));
+    document.querySelectorAll('.tab-btn').forEach((b) => {
+      const isActive = b.dataset.tab === tabId;
+      b.classList.toggle('active', isActive);
+      b.setAttribute('aria-selected', String(isActive));
+    });
     document.querySelectorAll('.tab-panel').forEach((p) => p.classList.toggle('active', p.id === `tab-${tabId}`));
   }
 
@@ -938,6 +949,9 @@
         fetch('data/dashboard_data.json', { cache: 'no-store' }),
         fetch('data/reports_index.json', { cache: 'no-store' }),
       ]);
+      if (!dashResp.ok || !repResp.ok) {
+        throw new Error(`HTTP ${dashResp.status} / ${repResp.status}`);
+      }
       state.data = await dashResp.json();
       state.reports = await repResp.json();
 
@@ -985,6 +999,15 @@
       }
     } catch (err) {
       el('lastUpdateBadge').textContent = 'Erro ao carregar dados';
+      const mainEl = document.querySelector('main');
+      if (mainEl && !document.getElementById('loadErrorBanner')) {
+        const banner = document.createElement('div');
+        banner.id = 'loadErrorBanner';
+        banner.setAttribute('role', 'alert');
+        banner.style.cssText = 'background:#fef3f2;border:1px solid #fecdca;color:#b42318;padding:14px 18px;border-radius:10px;margin:16px 0;font-weight:600;';
+        banner.textContent = 'Não foi possível carregar os dados do Observatório no momento. Verifique sua conexão e recarregue a página.';
+        mainEl.prepend(banner);
+      }
       console.error(err);
     }
   }
@@ -1069,8 +1092,13 @@
 
   el('btnCopyReportLink').addEventListener('click', async () => {
     const url = `${window.location.origin}${window.location.pathname}#relatorio/${state.selectedReportDate}`;
-    await navigator.clipboard.writeText(url);
-    el('btnCopyReportLink').textContent = 'Link Copiado!';
+    try {
+      if (!navigator.clipboard) throw new Error('Clipboard API indisponível');
+      await navigator.clipboard.writeText(url);
+      el('btnCopyReportLink').textContent = 'Link Copiado!';
+    } catch {
+      el('btnCopyReportLink').textContent = 'Copie pela barra de endereços';
+    }
     setTimeout(() => (el('btnCopyReportLink').textContent = 'Copiar Link Permanente'), 2000);
   });
 

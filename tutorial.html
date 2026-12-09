@@ -4,6 +4,16 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Vídeo Tutorial Interativo — Observatório Orçamentário Federal</title>
+  <meta name="description" content="Vídeo tutorial interativo narrado em português explicando como filtrar dados do Orçamento Federal (2020–2026) no Observatório Orçamentário Federal." />
+  <meta name="author" content="Welles Matias de Abreu" />
+  <meta name="theme-color" content="#0b2545" />
+  <link rel="canonical" href="https://welles-abreu.github.io/observatorio-orcamento-cidadao/tutorial.html" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://welles-abreu.github.io/observatorio-orcamento-cidadao/tutorial.html" />
+  <meta property="og:locale" content="pt_BR" />
+  <meta property="og:title" content="Vídeo Tutorial Interativo — Observatório Orçamentário Federal" />
+  <meta property="og:description" content="Aprenda em 2 minutos a usar os filtros, gráficos e relatórios do Observatório Orçamentário Federal." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -77,6 +87,7 @@
   </style>
 </head>
 <body>
+  <a class="skip-link" href="#conteudo-principal">Ir para o conteúdo principal</a>
   <header class="topbar">
     <div class="container topbar-inner">
       <div>
@@ -90,7 +101,7 @@
     </div>
   </header>
 
-  <main class="container main-content">
+  <main id="conteudo-principal" class="container main-content">
     <div class="player-layout">
       <div class="video-stage">
         <div class="stage-screen" id="stageScreen"></div>
@@ -235,5 +246,10 @@
 
     render();
   </script>
+  <footer class="container" style="padding: 20px 0 36px; text-align: center; font-size: 0.85rem; color: var(--text-muted); border-top: 1px solid var(--border); margin-top: 28px;">
+    <p style="margin: 0;">
+      Observatório Orçamentário Federal · <a href="index.html">Voltar ao Painel</a> · <a href="infografico.html">Infográfico</a>
+    </p>
+  </footer>
 </body>
 </html>
