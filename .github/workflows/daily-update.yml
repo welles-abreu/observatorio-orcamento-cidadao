@@ -16,7 +16,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  update-and-deploy:
+  update-data:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout do repositório
@@ -42,7 +42,7 @@ jobs:
           git add data/ reports/
           if ! git diff --staged --quiet; then
             git commit -m "chore: atualização diária de dados e relatório executivo ($(date -u +'%Y-%m-%d'))"
-            git pull --no-rebase --no-edit -X ours origin main
+            git pull --no-rebase -X theirs origin main || true
             git push origin main
           else
             echo "Nenhuma alteração nos dados hoje."
@@ -56,6 +56,13 @@ jobs:
         with:
           path: '.'
 
+  deploy-pages:
+    needs: update-data
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
       - name: Publicar no GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
